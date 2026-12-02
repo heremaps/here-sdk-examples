@@ -342,9 +342,15 @@ public class ReroutingExample {
                                         routeDeviation.lastTraveledSectionIndex,
                                         routeDeviation.traveledDistanceOnLastSectionInMeters,
                                         (routingError, list) -> {
+                if (routingError != null) {
+                    isReturningToRoute = false;
+                    deviationCounter = 0;
+                    showDialog("Error while calculating a route: ", routingError.toString());
+                    return;
+                }
                 // For simplicity, we use the same route handling.
                 // The previous route will be still visible on the map for reference.
-                handleRouteResults(routingError, list);
+                handleRouteResults(list);
                 // Instruct the navigator to follow the calculated route (which will be the new one if no error occurred).
                 visualNavigator.setRoute(lastCalculatedRoute);
                 // Reset flag and counter.
@@ -651,7 +657,11 @@ public class ReroutingExample {
         // A route handle is neccessary for rerouting.
         routingOptions.routeOptions.enableRouteHandle = true;
         routingEngine.calculateRoute(getCurrentWaypoints(insertDeviationWaypoints), routingOptions, (routingError, routes) -> {
-            handleRouteResults(routingError, routes);
+            if (routingError != null) {
+                showDialog("Error while calculating a route: ", routingError.toString());
+                return;
+            }
+            handleRouteResults(routes);
         });
     }
 
@@ -718,12 +728,7 @@ public class ReroutingExample {
                 ". Start again to use the new value.");
     }
 
-    private void handleRouteResults(RoutingError routingError, List<Route> routes) {
-        if (routingError != null) {
-            showDialog("Error while calculating a route: ", routingError.toString());
-            return;
-        }
-
+    private void handleRouteResults(List<Route> routes) {
         // Reset previous text, if any.
         lastRoadShieldText = "";
 

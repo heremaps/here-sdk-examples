@@ -75,6 +75,9 @@ class _MyAppState extends State<MyApp> {
 
   void _onMapCreated(HereMapController hereMapController) {
     hereMapController.mapScene.loadSceneForMapScheme(MapScheme.normalDay, (MapError? error) {
+      if (error == MapError.operationCancelled) {
+        return;
+      }
       if (error == null) {
         _mapItemsExample = MapItemsExample(_showDialog, hereMapController);
         _mapObjectsExample = MapObjectsExample(hereMapController);
@@ -95,6 +98,14 @@ class _MyAppState extends State<MyApp> {
 
   void _markerWithTextButtonClicked() {
     _mapItemsExample?.showMapMarkerWithText();
+  }
+
+  void _selectMarkerWithTextButtonClicked() {
+    _mapItemsExample?.selectMarkerWithText();
+  }
+
+  void _unselectMarkerWithTextButtonClicked() {
+    _mapItemsExample?.unselectMarkerWithText();
   }
 
   void _mapMarkerClusterButtonClicked() {
@@ -205,6 +216,8 @@ class _MyAppState extends State<MyApp> {
       MenuSectionItem("Anchored (2D)", _anchoredMapMarkersButtonClicked),
       MenuSectionItem("Centered (2D)", _centeredMapMarkersButtonClicked),
       MenuSectionItem("Marker with text", _markerWithTextButtonClicked),
+      MenuSectionItem("Select marker with text", _selectMarkerWithTextButtonClicked),
+      MenuSectionItem("Unselect marker with text", _unselectMarkerWithTextButtonClicked),
       MenuSectionItem("MapMarkerCluster", _mapMarkerClusterButtonClicked),
       MenuSectionItem("Flat MapMarker", _flatMapMarkersButtonClicked),
       MenuSectionItem("2DTexture", _2DTextureButtonClicked),

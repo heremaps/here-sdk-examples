@@ -222,6 +222,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
     // Load the map scene using a map scheme to render the map with.
     hereMapController.mapScene.loadSceneForMapScheme(MapScheme.topoDay, (MapError? error) async {
+      if (error == MapError.operationCancelled) {
+        return;
+      }
       _updateMessageState("Loading MapView ...");
       if (error == null) {
         // 1. We request the user's agreement to use HERE Positioning.

@@ -104,6 +104,9 @@ class _MyAppState extends State<MyApp> with TickerProviderStateMixin {
 
   void _onMapCreated(HereMapController hereMapController) {
     hereMapController.mapScene.loadSceneForMapScheme(MapScheme.normalDay, (MapError? error) {
+      if (error == MapError.operationCancelled) {
+        return;
+      }
       if (error == null) {
         // Dispose old subscriptions if hot reloaded / recreated.
         _principalPointSub?.cancel();

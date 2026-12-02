@@ -346,9 +346,15 @@ class ReroutingExample(private val context: Context, private val mapView: MapVie
                 routeDeviation.lastTraveledSectionIndex,
                 routeDeviation.traveledDistanceOnLastSectionInMeters,
                 CalculateRouteCallback { routingError: RoutingError?, list: List<Route?>? ->
+                    if (routingError != null) {
+                        isReturningToRoute = false
+                        deviationCounter = 0
+                        showDialog("Error while calculating a route: ", routingError.toString())
+                        return@CalculateRouteCallback
+                    }
                     // For simplicity, we use the same route handling.
                     // The previous route will be still visible on the map for reference.
-                    handleRouteResults(routingError, list!!)
+                    handleRouteResults(list!!)
                     // Instruct the navigator to follow the calculated route (which will be the new one if no error occurred).
                     visualNavigator.route = lastCalculatedRoute
                     // Reset flag and counter.
@@ -678,7 +684,11 @@ class ReroutingExample(private val context: Context, private val mapView: MapVie
             getCurrentWaypoints(insertDeviationWaypoints),
             routingOptions,
             CalculateRouteCallback { routingError: RoutingError?, routes: List<Route?>? ->
-                handleRouteResults(routingError, routes!!)
+                if (routingError != null) {
+                    showDialog("Error while calculating a route: ", routingError.toString())
+                    return@CalculateRouteCallback
+                }
+                handleRouteResults(routes!!)
             })
     }
 
@@ -751,12 +761,7 @@ class ReroutingExample(private val context: Context, private val mapView: MapVie
         )
     }
 
-    private fun handleRouteResults(routingError: RoutingError?, routes: List<Route?>) {
-        if (routingError != null) {
-            showDialog("Error while calculating a route: ", routingError.toString())
-            return
-        }
-
+    private fun handleRouteResults(routes: List<Route?>) {
         // Reset previous text, if any.
         lastRoadShieldText = ""
 

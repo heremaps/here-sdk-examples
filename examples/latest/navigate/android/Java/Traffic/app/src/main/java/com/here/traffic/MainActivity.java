@@ -109,6 +109,9 @@ public class MainActivity extends AppCompatActivity {
         mapView.getMapScene().loadScene(MapScheme.LITE_DAY, new MapScene.LoadSceneCallback() {
             @Override
             public void onLoadScene(@Nullable MapError mapError) {
+                if (mapError == MapError.OPERATION_CANCELLED) {
+                    return;
+                }
                 if (mapError == null) {
                     trafficExample = new TrafficExample(MainActivity.this, mapView);
                     routingExample = new RoutingExample(MainActivity.this, mapView);

@@ -182,6 +182,9 @@ class _IndoorMapScreenState extends State<IndoorMapScreen> {
   }
 
   void _onMapSceneLoaded(MapError? error) {
+    if (error == MapError.operationCancelled) {
+      return;
+    }
     if (error != null) {
       _showErrorDialog('Map error', 'Map scene could not be loaded: $error');
       return;
@@ -248,6 +251,9 @@ class _IndoorMapScreenState extends State<IndoorMapScreen> {
 
   void _loadBaseMap() {
     _mapController?.mapScene.loadSceneForMapScheme(MapScheme.normalDay, (MapError? e) {
+      if (e == MapError.operationCancelled) {
+        return;
+      }
       if (e != null) {
         _showErrorDialog('Map error', 'Map scene reload failed: $e');
         return;

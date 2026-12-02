@@ -24,6 +24,7 @@ class MapItemsExample: TapDelegate {
     
     private let mapView: MapView
     private var mapMarkers = [MapMarker]()
+    private var textMapMarker: MapMarker?
     private var mapMarkers3D = [MapMarker3D]()
     private var mapMarkerClusters = [MapMarkerCluster]()
     private var locationIndicators = [LocationIndicator]()
@@ -64,6 +65,9 @@ class MapItemsExample: TapDelegate {
     
     // Completion handler for loadScene().
     private func onLoadScene(mapError: MapError?) {
+        if mapError == .operationCancelled {
+            return
+        }
         guard mapError == nil else {
             print("Error: Map scene not loaded, \(String(describing: mapError))")
             return
@@ -101,6 +105,9 @@ class MapItemsExample: TapDelegate {
     }
 
     func onMarkerWithTextButtonClicked() {
+        guard textMapMarker == nil else {
+            return
+        }
         // Drag & Drop the image to Assets.xcassets (or simply add the image as file to the project).
         // You can add multiple resolutions to Assets.xcassets that will be used depending on the
         // display size.
@@ -159,7 +166,38 @@ class MapItemsExample: TapDelegate {
         mapMarker.metadata = metadata
 
         mapView.mapScene.addMapMarker(mapMarker)
+        textMapMarker = mapMarker
         mapMarkers.append(mapMarker)
+    }
+
+    func selectMarkerWithText() {
+        guard let marker = textMapMarker else {
+            showDialog(title: "SelectMarkerWithText", message: "Please add a map marker with text first.")
+            return
+        }
+        guard let image = UIImage(named: "poi_selected"),
+              let imageData = image.pngData() else {
+            print("Error: Selected marker image not found.")
+            return
+        }
+        let selectedMarkerImage = MapImage(pixelData: imageData, imageFormat: .png)
+        // After creation of a map marker, you can change its image on-the-fly.
+        // For example, this can be useful to visually indicate that a map marker was selected.
+        marker.image = selectedMarkerImage
+    }
+
+    func unselectMarkerWithText() {
+        guard let marker = textMapMarker else {
+            showDialog(title: "UnselectMarkerWithText", message: "Please add a map marker with text first.")
+            return
+        }
+        guard let image = UIImage(named: "poi.png"),
+              let imageData = image.pngData() else {
+            print("Error: Image not found.")
+            return
+        }
+        let unselectedMarkerImage = MapImage(pixelData: imageData, imageFormat: .png)
+        marker.image = unselectedMarkerImage
     }
     
     func onMapMarkerClusterButtonClicked() {
@@ -443,6 +481,8 @@ class MapItemsExample: TapDelegate {
     private func clearMap() {
         mapView.mapScene.removeMapMarkers(mapMarkers)
         mapMarkers.removeAll()
+
+        textMapMarker = nil
         
         for mapMarker3D in mapMarkers3D {
             mapView.mapScene.removeMapMarker3d(mapMarker3D)

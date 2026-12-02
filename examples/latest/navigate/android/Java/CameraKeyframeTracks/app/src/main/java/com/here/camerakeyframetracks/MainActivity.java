@@ -111,6 +111,9 @@ public class MainActivity extends AppCompatActivity {
         mapView.getMapScene().loadScene(MapScheme.NORMAL_DAY, new MapScene.LoadSceneCallback() {
             @Override
             public void onLoadScene(@Nullable MapError mapError) {
+                if (mapError == MapError.OPERATION_CANCELLED) {
+                    return;
+                }
                 if (mapError == null) {
                     // Textured landmarks are only available with the Navigate License:
                     // Map<String, String> mapFeatures = new HashMap<>();

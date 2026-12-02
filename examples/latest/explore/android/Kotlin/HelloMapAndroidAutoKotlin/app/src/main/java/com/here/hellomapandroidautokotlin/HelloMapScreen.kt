@@ -33,6 +33,7 @@ import androidx.car.app.navigation.model.NavigationTemplate
 import androidx.core.graphics.drawable.IconCompat
 import com.here.sdk.core.GeoCoordinates
 import com.here.sdk.core.Point2D
+import com.here.sdk.mapview.MapError
 import com.here.sdk.mapview.MapMeasure
 import com.here.sdk.mapview.MapScheme
 import com.here.sdk.mapview.MapSurface
@@ -108,6 +109,9 @@ class HelloMapScreen(private val carContext: CarContext) : Screen(carContext), S
         mapSurface.mapScene.loadScene(
             MapScheme.NORMAL_DAY
         ) { mapError ->
+            if (mapError == MapError.OPERATION_CANCELLED) {
+                return@loadScene
+            }
             mapError?.let {
                 Log.d(TAG, "Loading map failed: mapError: ${mapError.name}")
                 return@loadScene

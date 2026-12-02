@@ -36,6 +36,9 @@ public class MapSchemesExample {
         mapView.getMapScene().loadScene(mode, new MapScene.LoadSceneCallback() {
             @Override
             public void onLoadScene(@Nullable MapError mapError) {
+                if (mapError == MapError.OPERATION_CANCELLED) {
+                    return;
+                }
                 if (mapError == null) {
                     // Map scene loaded successfully
                 } else {

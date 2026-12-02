@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import com.here.hellomapandroidautokotlin.ui.theme.HelloMapAndroidAutoTheme
 import com.here.sdk.core.GeoCoordinates
+import com.here.sdk.mapview.MapError
 import com.here.sdk.mapview.MapMeasure
 import com.here.sdk.mapview.MapScheme
 import com.here.sdk.mapview.MapView
@@ -130,6 +131,9 @@ class MainActivity : ComponentActivity() {
 
         // Load a scene from the HERE SDK to render the map with a map scheme.
         mapViewNonNull.mapScene.loadScene(MapScheme.NORMAL_DAY) { mapError ->
+            if (mapError == MapError.OPERATION_CANCELLED) {
+                return@loadScene
+            }
             mapError?.let {
                 Log.d(TAG, "Loading of map failed: mapError: ${mapError.name}")
                 return@loadScene

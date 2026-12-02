@@ -317,6 +317,9 @@ class MainActivity: ComponentActivity() {
         mapView!!.mapScene.loadScene(
             MapScheme.NORMAL_DAY,
             MapScene.LoadSceneCallback { mapError: MapError? ->
+                if (mapError == MapError.OPERATION_CANCELLED) {
+                    return@LoadSceneCallback
+                }
                 if (mapError == null) {
                     // Start the app that contains the logic to calculate routes & start TBT guidance.
                     app = App(applicationContext, mapView!!, messageViewUpdater!!)

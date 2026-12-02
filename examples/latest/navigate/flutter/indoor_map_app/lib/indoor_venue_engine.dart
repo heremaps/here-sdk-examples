@@ -173,7 +173,8 @@ class IndoorVenueEngine {
       routingDataProviderInterface: routingDataProviderInterface,
     );
     _hereMapController.gestures.tapListener = _tapListener;
-
+    // Set label text preference
+    venueService.setLabeltextPreference(<String>['OCCUPANT_NAMES', 'SPACE_NAME', 'INTERNAL_ADDRESS']);
     // Load topologies feature
     venueService.loadTopologies();
 

@@ -54,7 +54,6 @@ import com.here.sdk.mapview.MapImage;
 import com.here.sdk.mapview.MapImageFactory;
 import com.here.sdk.mapview.MapMarker;
 import com.here.sdk.mapview.MapView;
-import com.here.sdk.routing.IndoorLevelChangeFeatures;
 import com.here.sdk.routing.Route;
 import com.here.sdk.venue.VenueEngine;
 import com.here.sdk.venue.control.Venue;
@@ -63,7 +62,6 @@ import com.here.sdk.venue.data.VenueGeometry;
 import com.here.sdk.venue.data.VenueLevel;
 import com.here.sdk.venue.data.VenueModel;
 import com.here.sdk.venue.routing.IndoorRouteOptions;
-import com.here.sdk.venue.routing.IndoorRouteStyle;
 import com.here.sdk.venue.routing.IndoorRoutingController;
 import com.here.sdk.venue.routing.IndoorRoutingEngine;
 import com.here.sdk.venue.routing.IndoorRouteNotice;
@@ -119,16 +117,10 @@ public class IndoorRoutingUIController {
     private final IndoorRoutingEngine routingEngine;
     private final IndoorRoutingController controller;
     private final IndoorRouteOptions routeOptions = new IndoorRouteOptions();
-    private final IndoorRouteStyle routeStyle = new IndoorRouteStyle();
     RecyclerView recyclerView;
     List<VenueGeometry> geometryList;
     IndoorWaypoint srcWayPoint = null;
     IndoorWaypoint dstWayPoint = null;
-    Anchor2D middleBottomAnchor = new Anchor2D(0.5, 1.0);
-    Anchor2D centerAnchor = new Anchor2D(0.5, 0.5);
-    private enum MarkerName {
-        INDOOR_NONE, INDOOR_SOURCE, INDOOR_DESTINATION, INDOOR_WALK, INDOOR_DRIVE
-    }
 
     private boolean isRouteRenderedOnMap = false;
 
@@ -141,7 +133,6 @@ public class IndoorRoutingUIController {
         controller = new IndoorRoutingController(venueMap, mapView);
         // Get an image for MapMarker.
         dstMarkerImage = getMapImageFromSvgFile("indoor_route_end.svg");
-        setUpRouteStyle();
 
         // Inflate bottom sheet container and add it to MainActivity coordinatorLayout.
         CoordinatorLayout coordinator = activity.findViewById(R.id.mainActivity);
@@ -203,140 +194,6 @@ public class IndoorRoutingUIController {
         viewSelectedPlacesDetails.setVisibility(View.VISIBLE);
         viewMainRoutingMenu.setVisibility(View.GONE);
         viewSpaceSelectionList.setVisibility(View.GONE);
-    }
-
-    /**
-     * Sets the Route Style for Routing, Creates Map Marker and passing it to SDK code, so same will
-     * be used during rendering of route in Indoor Venue.
-     */
-    private void setUpRouteStyle() {
-        routeStyle.setStartMarker(getMapMarkerFromSvgFile(MarkerName.INDOOR_SOURCE));
-        routeStyle.setDestinationMarker(getMapMarkerFromSvgFile(MarkerName.INDOOR_DESTINATION));
-        routeStyle.setWalkMarker(getMapMarkerFromSvgFile(MarkerName.INDOOR_WALK));
-        routeStyle.setDriveMarker(getMapMarkerFromSvgFile(MarkerName.INDOOR_DRIVE));
-
-        IndoorLevelChangeFeatures[] features = new IndoorLevelChangeFeatures[]{
-                IndoorLevelChangeFeatures.ELEVATOR,
-                IndoorLevelChangeFeatures.ESCALATOR,
-                IndoorLevelChangeFeatures.STAIRS,
-                IndoorLevelChangeFeatures.RAMP
-        };
-        for (IndoorLevelChangeFeatures feature : features) {
-            MapMarker marker = getFeatureMapMarkerFromSvgFile(feature, 0);
-            MapMarker upMarker = getFeatureMapMarkerFromSvgFile(feature, 1);
-            MapMarker downMarker = getFeatureMapMarkerFromSvgFile(feature, -1);
-            routeStyle.setIndoorMarkersFor(feature, upMarker, downMarker, marker);
-        }
-    }
-
-    /**
-     * Gets the MapMarker based on IndoorFeature and delta_z.
-     * @param feature Indoor Features enum to be shown on route.
-     * @param delta_z The side of MapMarker it will denote. 0 => Normal Marker, 1 => Upside marker,
-     *                -1 => Downside marker.
-     * @return A Map Marker which can be shown along route to describe Indoor Level change action.
-     */
-    private MapMarker getFeatureMapMarkerFromSvgFile(IndoorLevelChangeFeatures feature, int delta_z) {
-        MapImage markerImage = null;
-        String svgFileName = "";
-        try {
-            if (feature == IndoorLevelChangeFeatures.ELEVATOR) {
-                switch (delta_z) {
-                    case 0:
-                        svgFileName = "indoor_elevator.svg";
-                        break;
-                    case 1:
-                        svgFileName = "indoor_elevator_up.svg";
-                        break;
-                    case -1:
-                        svgFileName = "indoor_elevator_down.svg";
-                        break;
-                }
-            } else if (feature == IndoorLevelChangeFeatures.ESCALATOR) {
-                switch (delta_z) {
-                    case 0:
-                        svgFileName = "indoor_escalator.svg";
-                        break;
-                    case 1:
-                        svgFileName = "indoor_escalator_up.svg";
-                        break;
-                    case -1:
-                        svgFileName = "indoor_escalator_down.svg";
-                        break;
-                }
-            } else if (feature == IndoorLevelChangeFeatures.RAMP) {
-                switch (delta_z) {
-                    case 0:
-                        svgFileName = "indoor_ramp.svg";
-                        break;
-                    case 1:
-                        svgFileName = "indoor_ramp_up.svg";
-                        break;
-                    case -1:
-                        svgFileName = "indoor_ramp_down.svg";
-                        break;
-                }
-            } else if (feature == IndoorLevelChangeFeatures.STAIRS) {
-                switch (delta_z) {
-                    case 0:
-                        svgFileName = "indoor_stair.svg";
-                        break;
-                    case 1:
-                        svgFileName = "indoor_stair_up.svg";
-                        break;
-                    case -1:
-                        svgFileName = "indoor_stair_down.svg";
-                        break;
-                }
-            }
-
-            if (svgFileName.isEmpty()) {
-                Log.d(TAG, "No SVG file found for feature." + feature + ", delta:" + delta_z);
-                return null;
-            }
-            markerImage = MapImageFactory.fromFile(svgFileName, 64, 64);
-            return new MapMarker(new GeoCoordinates(0.0, 0.0), markerImage, middleBottomAnchor);
-        } catch (InstantiationErrorException e) {
-            Log.e(TAG, "Map Marker Image creation from SVG failed for feature:" + feature +
-                    ", delta:" + delta_z, e);
-        }
-        return null;
-    }
-
-    /**
-     * Gets the Indoor Map marker created for Source and destination.
-     * @param name Marker which need to be created.
-     * @return MapMarker object which will be used in Route Rendering.
-     */
-    private MapMarker getMapMarkerFromSvgFile(MarkerName name) {
-        MapImage markerImage = null;
-        String svgFileName = "";
-        int height = 64;
-        int width = 64;
-        Anchor2D anchor = middleBottomAnchor;
-        try {
-            if (name == MarkerName.INDOOR_WALK) {
-                svgFileName = "indoor_walk.svg";
-            } else if (name == MarkerName.INDOOR_DRIVE) {
-                svgFileName = "indoor_drive.svg";
-            } else if (name == MarkerName.INDOOR_SOURCE) {
-                svgFileName = "indoor_route_start.svg";
-                anchor = centerAnchor;
-            } else if (name == MarkerName.INDOOR_DESTINATION) {
-                svgFileName = "indoor_route_end.svg";
-                height = 100;
-                width = 100;
-            }
-            if (svgFileName.isEmpty()) {
-                Log.d(TAG, "No SVG file found for feature." + name);
-                return null;
-            }
-            markerImage = MapImageFactory.fromFile(svgFileName, width, height);
-            return new MapMarker(new GeoCoordinates(0.0, 0.0), markerImage, anchor);
-        } catch (InstantiationErrorException e) {
-            Log.e(TAG, "Map Marker Image creation from SVG failed for feature:" + name, e);
-        }
-        return null;
     }
 
     /**
@@ -682,7 +539,7 @@ public class IndoorRoutingUIController {
                 return;
             }
 
-            controller.showRoute(route, routeStyle);
+            controller.showRoute(route);
 
             // change current level on venue to source geometry level.
             if (selectedVenue.getSelectedLevel() != selectedSourceGeometry.getLevel()) {

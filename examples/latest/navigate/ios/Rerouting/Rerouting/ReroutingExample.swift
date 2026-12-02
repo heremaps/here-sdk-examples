@@ -146,6 +146,9 @@ class ReroutingExample: LongPressDelegate,
     
     // Completion handler for loadScene().
     private func onLoadScene(mapError: MapError?) {
+        if mapError == .operationCancelled {
+            return
+        }
         if let mapError = mapError {
             print("Error: Map scene not loaded, \(String(describing: mapError))")
             return
@@ -169,7 +172,12 @@ class ReroutingExample: LongPressDelegate,
                 
         routingEngine.calculateRoute(with: waypoints,
                                      options: routingOptions) { (routingError, routes) in
-            self.handleRouteResults(routingError, routes)
+            if let routingError = routingError {
+                self.showDialog(title: "Error while calculating a route:",
+                                message: "Error code: \(routingError.rawValue)")
+                return
+            }
+            self.handleRouteResults(routes)
         }
     }
 
@@ -244,13 +252,7 @@ class ReroutingExample: LongPressDelegate,
                    + " Start again to use the new value.");
     }
     
-    private func handleRouteResults(_ routingError: RoutingError?, _ routes: [Route]?) {
-        if let routingError = routingError {
-            showDialog(title: "Error while calculating a route:",
-                       message: "Error code: \(routingError.rawValue)")
-            return
-        }
-
+    private func handleRouteResults(_ routes: [Route]?) {
         // Reset previous text, if any.
         lastRoadShieldText = ""
 
@@ -515,9 +517,16 @@ class ReroutingExample: LongPressDelegate,
 
     // Handle completetion results from calling returnToRoute().
     private func onReroutingCompleted(routingError: RoutingError?, list: [Route]?) {
+        if let routingError = routingError {
+            isReturningToRoute = false
+            deviationCounter = 0
+            showDialog(title: "Error while calculating a route:",
+                       message: "Error code: \(routingError.rawValue)")
+            return
+        }
         // For simplicity, we use the same route handling.
         // The previous route will still be visible on the map for reference.
-        handleRouteResults(routingError, list)
+        handleRouteResults(list)
         // Instruct the navigator to follow the calculated route (which will be the new one if no error occurred).
         visualNavigator.route = lastCalculatedRoute
         // Reset flag and counter.

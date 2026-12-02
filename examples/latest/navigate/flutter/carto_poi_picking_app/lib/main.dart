@@ -76,6 +76,9 @@ class _MyAppState extends State<MyApp> {
     _currentMapScheme = MapScheme.normalDay;
     _iconProvider = IconProvider(hereMapController.mapContext);
     _hereMapController!.mapScene.loadSceneForMapScheme(_currentMapScheme, (MapError? error) {
+      if (error == MapError.operationCancelled) {
+        return;
+      }
       if (error != null) {
         print('Map scene not loaded. MapError: ${error.toString()}');
         return;

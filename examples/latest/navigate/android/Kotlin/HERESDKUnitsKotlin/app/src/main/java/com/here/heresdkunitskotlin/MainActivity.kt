@@ -45,6 +45,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.here.heresdkunitskotlin.ui.theme.HERESDKUnitsTheme
 import com.here.sdk.core.engine.*
 import com.here.sdk.core.errors.InstantiationErrorException
+import com.here.sdk.mapview.MapError
 import com.here.sdk.mapview.MapFeatureModes
 import com.here.sdk.mapview.MapFeatures
 import com.here.sdk.mapview.MapScheme
@@ -258,6 +259,9 @@ class MainActivity : ComponentActivity() {
 
         // Load a scene from the HERE SDK to render the map with a map scheme.
         mapViewNonNull.mapScene.loadScene(MapScheme.NORMAL_DAY) { mapError ->
+            if (mapError == MapError.OPERATION_CANCELLED) {
+                return@loadScene
+            }
             if (mapError == null) {
                 val mapFeatures = HashMap<String, String>()
                 mapFeatures[MapFeatures.LOW_SPEED_ZONES] = MapFeatureModes.LOW_SPEED_ZONES_ALL

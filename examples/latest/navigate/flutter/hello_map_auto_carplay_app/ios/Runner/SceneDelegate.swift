@@ -164,6 +164,9 @@ private class HelloMapCarPlayExample {
 	}
 
 	private func onLoadScene(mapError: MapError?) {
+		if mapError == .operationCancelled {
+			return
+		}
 		if let mapError {
 			print("Error: CarPlay map scene not loaded: \(mapError)")
 		}

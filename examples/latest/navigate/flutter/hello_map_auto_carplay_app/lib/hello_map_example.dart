@@ -168,6 +168,9 @@ class HelloMapExample {
     controller.mapScene.loadSceneForMapScheme(MapScheme.normalDay, (
       MapError? error,
     ) {
+      if (error == MapError.operationCancelled) {
+        return;
+      }
       if (error != null) {
         print(
           'HelloMapExample: Map scene not loaded for Android Auto. MapError: ${error.toString()}',

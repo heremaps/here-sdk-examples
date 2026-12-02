@@ -67,6 +67,7 @@ public class MapItemsExample {
     private final List<MapMarker3D> mapMarker3DList = new ArrayList<>();
     private final List<MapMarkerCluster> mapMarkerClusterList = new ArrayList<>();
     private final List<LocationIndicator> locationIndicatorList = new ArrayList<>();
+    private MapMarker textMapMarker;
 
     public MapItemsExample(Context context, MapView mapView) {
         this.context = context;
@@ -126,6 +127,9 @@ public class MapItemsExample {
     }
 
     public void showMapMarkerWithText() {
+        if (textMapMarker != null) {
+            return;
+        }
         MapImage mapImage = MapImageFactory.fromResource(context.getResources(), R.drawable.poi);
 
         // The bottom, middle position should point to the location.
@@ -169,7 +173,28 @@ public class MapItemsExample {
         mapMarker.setMetadata(metadata);
 
         mapView.getMapScene().addMapMarker(mapMarker);
+        textMapMarker = mapMarker;
         mapMarkerList.add(mapMarker);
+    }
+
+    public void selectMarkerWithText() {
+        if (textMapMarker == null) {
+            showDialog("SelectMarkerWithText", "Please add a map marker with text first.");
+            return;
+        }
+        MapImage selectedMarkerImage = MapImageFactory.fromResource(context.getResources(), R.drawable.poi_selected);
+        // After creation of a map marker, you can change its image on-the-fly.
+        // For example, this can be useful to visually indicate that a map marker was selected.
+        textMapMarker.setImage(selectedMarkerImage);
+    }
+
+    public void unselectMarkerWithText() {
+        if (textMapMarker == null) {
+            showDialog("UnselectMarkerWithText", "Please add a map marker with text first.");
+            return;
+        }
+        MapImage unselectedMarkerImage = MapImageFactory.fromResource(context.getResources(), R.drawable.poi);
+        textMapMarker.setImage(unselectedMarkerImage);
     }
 
     public void showMapMarkerCluster() {
@@ -264,6 +289,7 @@ public class MapItemsExample {
     public void clearMap() {
         mapView.getMapScene().removeMapMarkers(mapMarkerList);
         mapMarkerList.clear();
+        textMapMarker = null;
 
         for (MapMarker3D mapMarker3D : mapMarker3DList) {
             mapView.getMapScene().removeMapMarker3d(mapMarker3D);

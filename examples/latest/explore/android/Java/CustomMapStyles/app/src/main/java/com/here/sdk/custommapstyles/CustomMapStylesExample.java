@@ -71,6 +71,9 @@
          mapView.getMapScene().loadScene("" + fileName, new MapScene.LoadSceneCallback() {
              @Override
              public void onLoadScene(@Nullable MapError mapError) {
+                 if (mapError == MapError.OPERATION_CANCELLED) {
+                     return;
+                 }
                  if (mapError == null) {
                      // Scene loaded.
                  } else {
@@ -84,6 +87,9 @@
          mapView.getMapScene().loadScene(MapScheme.NORMAL_DAY, new MapScene.LoadSceneCallback() {
              @Override
              public void onLoadScene(@Nullable MapError mapError) {
+                 if (mapError == MapError.OPERATION_CANCELLED) {
+                     return;
+                 }
                  if (mapError == null) {
                     // Scene loaded.
                  } else {

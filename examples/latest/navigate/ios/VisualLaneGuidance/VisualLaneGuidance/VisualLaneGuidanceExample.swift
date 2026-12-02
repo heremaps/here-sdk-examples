@@ -29,7 +29,7 @@ enum RouteSelection {
     case berlin
 }
 
-class VisualLaneGuidanceExample: EventTextDelegate {
+class VisualLaneGuidanceExample: EventTextDelegate, LocationDelegate {
     private let mapView: MapView
     private let routingEngine: RoutingEngine
     private let visualNavigator: VisualNavigator
@@ -40,6 +40,7 @@ class VisualLaneGuidanceExample: EventTextDelegate {
     private var selectedRoute: RouteSelection = .none
     private var routePolyline: MapPolyline?
     private var mapMarkers: [MapMarker] = []
+    private var screenOrientation: CameraBehaviorConfigurator.ScreenOrientation = .portrait
 
     static let chicagoRoute = [
         GeoCoordinates(latitude: 41.8756, longitude: -87.6622),
@@ -71,7 +72,13 @@ class VisualLaneGuidanceExample: EventTextDelegate {
     }
 
     func useAutomotiveCameraBehavior() {
+        cameraBehaviors.onLiveCameraConfigUpdate(screenOrientation: screenOrientation)
         cameraBehaviors.useAutomotiveCameraBehavior()
+    }
+
+    func onScreenOrientationChanged(screenOrientation: CameraBehaviorConfigurator.ScreenOrientation) {
+        self.screenOrientation = screenOrientation
+        cameraBehaviors.onLiveCameraConfigUpdate(screenOrientation: screenOrientation)
     }
 
     func isGuidanceRunning() -> Bool {
@@ -171,6 +178,12 @@ class VisualLaneGuidanceExample: EventTextDelegate {
         print("Maneuver text: \(eventText.text)")
     }
 
+    // Conform to LocationDelegate and forward callbacks to VisualNavigator.
+    func onLocationUpdated(_ location: heresdk.Location) {
+        visualNavigator.onLocationUpdated(location)
+        cameraBehaviors.onLiveCameraConfigUpdate(screenOrientation: screenOrientation)
+    }
+
     // Sets up the location simulator for the given route.
     private func setupLocationSource(route: Route, onError: (String) -> Void) {
         locationSimulator?.stop()
@@ -184,7 +197,7 @@ class VisualLaneGuidanceExample: EventTextDelegate {
         do {
             // Provides fake GPS signals based on the route geometry.
             let simulator = try LocationSimulator(route: route, options: options)
-            simulator.delegate = visualNavigator
+            simulator.delegate = self
             simulator.start()
             locationSimulator = simulator
         } catch {
@@ -266,4 +279,5 @@ class VisualLaneGuidanceExample: EventTextDelegate {
     private func useCurrentCameraBehavior() {
         visualNavigator.cameraBehavior = cameraBehaviors.activeCameraBehavior
     }
+
 }

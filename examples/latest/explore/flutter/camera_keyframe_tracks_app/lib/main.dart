@@ -117,6 +117,9 @@ class _CameraKeyframeTracksAppState extends State<CameraKeyframeTracksApp> {
 
   void _onMapCreated(HereMapController hereMapController) {
     hereMapController.mapScene.loadSceneForMapScheme(MapScheme.normalDay, (MapError? error) {
+      if (error == MapError.operationCancelled) {
+        return;
+      }
       if (error == null) {
         // Textured landmarks are only available with the Navigate License:
         // hereMapController.mapScene.enableFeatures({MapFeatures.landmarks: MapFeatureModes.landmarksTextured});

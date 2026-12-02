@@ -80,6 +80,9 @@ class _MyAppState extends State<MyApp> {
 
   void _onMapCreated(HereMapController hereMapController) {
     hereMapController.mapScene.loadSceneForMapScheme(MapScheme.normalDay, (MapError? error) {
+      if (error == MapError.operationCancelled) {
+        return;
+      }
       if (error == null) {
         _enablePublicTransitFeatures(hereMapController);
         _routingExample = PublicTransportRoutingExample(_showDialog, hereMapController);

@@ -19,40 +19,36 @@
 
 package com.here.visuallaneguidance;
 
-import android.content.Context;
 import android.util.Log;
 
 import com.here.sdk.core.errors.InstantiationErrorException;
 import com.here.sdk.navigation.AutomotiveCameraBehavior;
+import com.here.sdk.navigation.CameraBehaviorConfigurator;
 import com.here.sdk.navigation.CameraBehavior;
 import com.here.sdk.navigation.TransitionCameraBehavior;
 import com.here.sdk.navigation.VisualNavigator;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
-
 // Owns the camera behaviors used by the example and switches between them on demand.
 // TransitionCameraBehavior enables automatic switching between HD and SD camera behavior during guidance.
-// AutomotiveCameraBehavior uses automotive-style tracking settings and can be configured from JSON.
+// AutomotiveCameraBehavior uses automotive-style tracking settings and starts from the
+// recommended portrait JSON configuration provided by CameraBehaviorConfigurator.
 // Note: Both TransitionCameraBehavior and AutomotiveCameraBehavior are beta features.
 // Related APIs are subject to change without a deprecation process.
 public class CameraBehaviors {
 
-    private static final String TAG = CameraBehaviors.class.getSimpleName();
-    private static final String AUTOMOTIVE_CAMERA_CONFIG_ASSET_NAME = "AutomotiveCameraConfig.json";
+    private static final String TAG = "CameraBehaviors";
 
     private final TransitionCameraBehavior transitionCameraBehavior;
-    private final AutomotiveCameraBehavior automotiveCameraBehavior;
+    private AutomotiveCameraBehavior automotiveCameraBehavior;
     private final VisualNavigator visualNavigator;
+    private String lastCameraConfigJson;
+    private CameraBehaviorConfigurator.ScreenOrientation lastScreenOrientation;
     private CameraBehavior activeCameraBehavior;
 
-    public CameraBehaviors(Context context, VisualNavigator visualNavigator) {
+    public CameraBehaviors(VisualNavigator visualNavigator) {
         this.visualNavigator = visualNavigator;
         transitionCameraBehavior = createTransitionCameraBehavior();
-        automotiveCameraBehavior = createAutomotiveCameraBehavior(context);
+        automotiveCameraBehavior = createAutomotiveCameraBehavior();
         activeCameraBehavior = automotiveCameraBehavior;
         this.visualNavigator.setCameraBehavior(activeCameraBehavior);
     }
@@ -66,6 +62,19 @@ public class CameraBehaviors {
         automotiveCameraBehavior.setActiveCameraType(AutomotiveCameraBehavior.ActiveCameraType.TRACKING);
         activeCameraBehavior = automotiveCameraBehavior;
         visualNavigator.setCameraBehavior(activeCameraBehavior);
+    }
+
+    // Callback entry point to apply runtime camera config updates when the app receives new events.
+    public void onLiveCameraConfigUpdate() {
+        onLiveCameraConfigUpdate(false);
+    }
+
+    // Callback entry point that updates camera configuration for the current screen orientation.
+    public void onLiveCameraConfigUpdate(boolean isLandscape) {
+        CameraBehaviorConfigurator.ScreenOrientation orientation = isLandscape
+                ? CameraBehaviorConfigurator.ScreenOrientation.LANDSCAPE
+                : CameraBehaviorConfigurator.ScreenOrientation.PORTRAIT;
+        refreshAutomotiveCameraBehaviorIfNeeded(orientation);
     }
 
     // Returns the currently selected camera behavior label for UI status.
@@ -85,38 +94,61 @@ public class CameraBehaviors {
         return cameraBehavior;
     }
 
-    // AutomotiveCameraBehavior can be created from a JSON config asset.
-    // The JSON defines the automotive camera tuning so the behavior can be adjusted without
-    // hardcoding all camera parameters in Java.
+    // AutomotiveCameraBehavior can be created from the recommended JSON config returned by
+    // CameraBehaviorConfigurator. The configuration can be customized if needed.
     // Note: AutomotiveCameraBehavior is a beta feature.
     // Related APIs are subject to change without a deprecation process.
-    private AutomotiveCameraBehavior createAutomotiveCameraBehavior(Context context) {
-        String configJson = loadAutomotiveCameraConfig(context);
+    private AutomotiveCameraBehavior createAutomotiveCameraBehavior() {
+        return createAutomotiveCameraBehavior(CameraBehaviorConfigurator.ScreenOrientation.PORTRAIT);
+    }
+
+    private AutomotiveCameraBehavior createAutomotiveCameraBehavior(
+            CameraBehaviorConfigurator.ScreenOrientation orientation) {
+        String configJson = CameraBehaviorConfigurator.getDefaultCameraConfiguration(orientation);
+        Log.d(TAG, "Retrieved automotive camera JSON: " + configJson);
+
+        lastCameraConfigJson = configJson;
+        lastScreenOrientation = orientation;
 
         try {
             AutomotiveCameraBehavior cameraBehavior = new AutomotiveCameraBehavior(configJson);
             cameraBehavior.setActiveCameraType(AutomotiveCameraBehavior.ActiveCameraType.TRACKING);
             return cameraBehavior;
         } catch (InstantiationErrorException e) {
-            Log.e(TAG, "Failed to create automotive camera behavior from config: " + e.error.name());
             throw new RuntimeException("Failed to create AutomotiveCameraBehavior from config", e);
         }
     }
 
-    private String loadAutomotiveCameraConfig(Context context) {
-        // The automotive camera JSON asset is loaded as UTF-8 text and then passed to
-        // AutomotiveCameraBehavior so the behavior is initialized from the external config.
-        try (InputStream inputStream = context.getAssets().open(AUTOMOTIVE_CAMERA_CONFIG_ASSET_NAME);
-             BufferedReader bufferedReader = new BufferedReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8))) {
-            StringBuilder stringBuilder = new StringBuilder();
-            String line;
-            while ((line = bufferedReader.readLine()) != null) {
-                stringBuilder.append(line).append('\n');
+    private void refreshAutomotiveCameraBehaviorIfNeeded(
+            CameraBehaviorConfigurator.ScreenOrientation orientation) {
+        String latestConfigJson = CameraBehaviorConfigurator.getDefaultCameraConfiguration(orientation);
+
+        boolean orientationChanged = lastScreenOrientation != orientation;
+        if (!orientationChanged && latestConfigJson.equals(lastCameraConfigJson)) {
+            return;
+        }
+
+        String orientationLabel = orientation == CameraBehaviorConfigurator.ScreenOrientation.LANDSCAPE
+                ? "LANDSCAPE"
+                : "PORTRAIT";
+
+        Log.d(TAG, "Detected live camera config update. Applying orientation: " + orientationLabel + ".");
+
+        try {
+            AutomotiveCameraBehavior updatedCameraBehavior = new AutomotiveCameraBehavior(latestConfigJson);
+            updatedCameraBehavior.setActiveCameraType(AutomotiveCameraBehavior.ActiveCameraType.TRACKING);
+
+            boolean automotiveWasActive = activeCameraBehavior == automotiveCameraBehavior;
+            automotiveCameraBehavior = updatedCameraBehavior;
+            lastCameraConfigJson = latestConfigJson;
+            lastScreenOrientation = orientation;
+
+            if (automotiveWasActive) {
+                activeCameraBehavior = automotiveCameraBehavior;
+                visualNavigator.setCameraBehavior(activeCameraBehavior);
             }
-            return stringBuilder.toString();
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to load automotive camera config: "
-                    + AUTOMOTIVE_CAMERA_CONFIG_ASSET_NAME, e);
+        } catch (InstantiationErrorException e) {
+            Log.e(TAG, "Failed to apply updated automotive camera config.", e);
         }
     }
 }

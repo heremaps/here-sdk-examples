@@ -91,6 +91,9 @@ class _MyAppState extends State<MyApp> {
     hereMapController.mapScene.loadSceneForMapScheme(_mapSchemesExample?.getCurrentMapScheme() ?? MapScheme.normalDay, (
       MapError? error,
     ) {
+      if (error == MapError.operationCancelled) {
+        return;
+      }
       if (error == null) {
         _mapFeaturesExample = MapFeaturesExample(hereMapController, _mapFeaturesExample?.getEnabledFeatures());
         _mapFeaturesExample?.applyEnabledFeaturesForMapScene(_mapFeaturesExample?.getEnabledFeatures());

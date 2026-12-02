@@ -12,7 +12,7 @@ Features demonstrated:
 - **Turn-by-turn navigation**: Uses the `VisualNavigator` with `startRendering()` to display a navigation arrow and guide the user along the route.
 - **Location simulation**: Uses the `LocationSimulator` to replay movement along the calculated route.
 - **Transition camera behavior**: Demonstrates automatic HD/SD transitions with `TransitionCameraBehavior` based on HD map data availability.
-- **Automotive camera behavior**: Demonstrates `AutomotiveCameraBehavior` configured from the `AutomotiveCameraConfig.json` asset.
+- **Automotive camera behavior**: Demonstrates `AutomotiveCameraBehavior` configured from `CameraBehaviorConfigurator` using `ScreenOrientation.PORTRAIT`.
 - **Map scheme switching**: Lets you switch between `NORMAL_DAY` and `CLUSTER_DAY` map schemes.
 
 This example uses **HERE SDK Units** to support functionality such as permission handling or buttons that are not essential to the code snippets shown in this app, as the focus is on demonstrating how to use the APIs provided by the HERE SDK. The HERE SDK Units are included as AARs in the app's `libs` folder. For more details, see the "HERESDKUnits" app to customize or create your own unit libraries. Note that this app is intended exclusively for the HERE SDK (Navigate). You can find it in the `navigate` folder. However, it can be easily adapted for the HERE SDK (Explore) by removing any code that is not supported there. At present, most components are compatible and will compile without issues.

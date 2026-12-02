@@ -56,6 +56,7 @@ import com.here.sdk.core.Location
 import com.here.sdk.core.LocationListener
 import com.here.sdk.core.engine.*
 import com.here.sdk.core.errors.InstantiationErrorException
+import com.here.sdk.mapview.MapError
 import com.here.sdk.mapview.LocationIndicator
 import com.here.sdk.mapview.LocationIndicator.IndicatorStyle
 import com.here.sdk.mapview.MapCameraAnimationFactory
@@ -267,6 +268,9 @@ class MainActivity : ComponentActivity() {
 
         // Load a scene from the HERE SDK to render the map with a map scheme.
         mapViewNonNull.mapScene.loadScene(MapScheme.NORMAL_DAY) { mapError ->
+            if (mapError == MapError.OPERATION_CANCELLED) {
+                return@loadScene
+            }
             if (mapError == null) {
                 // Configure the map.
                 val mapMeasureZoom = MapMeasure(MapMeasure.Kind.DISTANCE_IN_METERS, DISTANCE_IN_METERS)

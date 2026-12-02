@@ -98,6 +98,9 @@ public class MapSwitcherBottomSheet extends BottomSheetDialogFragment {
         mapView.getMapScene().loadScene(mapScheme, new MapScene.LoadSceneCallback() {
             @Override
             public void onLoadScene(@Nullable MapError mapError) {
+                if (mapError == MapError.OPERATION_CANCELLED) {
+                    return;
+                }
                 if (mapError != null) {
                     Log.e("MapSwitcher", "onLoadScene() failed: " + mapError.name());
                 }

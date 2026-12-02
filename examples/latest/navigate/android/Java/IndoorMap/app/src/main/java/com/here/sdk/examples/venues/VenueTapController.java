@@ -410,24 +410,18 @@ public class VenueTapController {
         }
 
         VenueMap venueMap = venueEngine.getVenueMap();
+        if (venueMap.getSelectedVenue() == null) {
+            return;
+        }
+        // Get a VenueGeometry under the tapped position.
+        VenueGeometry geometry = venueMap.getGeometry(position);
         VenueTopology topology = venueMap.getTopology(position);
         if (topology != null) {
             selectTopology(topology, position);
-        }
-        else {
-            // Get a VenueGeometry under the tapped position.
-            VenueGeometry geometry = venueMap.getGeometry(position);
-
-            if (geometry != null) {
-                selectGeometry(geometry, position, false);
-            } else {
-                // If no geometry was tapped, check if there is a not-selected venue under
-                // the tapped position. If there is one, select it.
-                Venue venue = venueMap.getVenue(position);
-                if (venue != null) {
-                    venueMap.setSelectedVenue(venue);
-                }
-            }
+        } else if (geometry != null) {
+            selectGeometry(geometry, position, false);
+        } else {
+            Log.d(TAG, "Geometry or Topology not found on tapped position. Tap Ignored.");
         }
     }
 

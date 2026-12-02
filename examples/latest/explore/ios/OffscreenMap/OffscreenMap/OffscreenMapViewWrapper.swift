@@ -56,6 +56,9 @@ class OffscreenMapViewWrapper: MapIdleDelegate {
         mapView.layoutSubviews() // triggers internal map renderer initialization
 
         mapView.mapScene.loadScene(mapScheme: mapScheme) { error in
+            if error == .operationCancelled {
+                return
+            }
             // Initially, we do not care if idle state has been reached.
             // We can start generating new images immediately after scene is loaded.
             self.isReady = true

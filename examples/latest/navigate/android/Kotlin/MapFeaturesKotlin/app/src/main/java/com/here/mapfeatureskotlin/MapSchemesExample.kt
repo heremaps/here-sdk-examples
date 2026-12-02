@@ -19,6 +19,7 @@
 package com.here.mapfeatureskotlin
 
 import android.util.Log
+import com.here.sdk.mapview.MapError
 import com.here.sdk.mapview.MapScheme
 import com.here.sdk.mapview.MapView
 
@@ -28,6 +29,9 @@ class MapSchemesExample {
     private fun loadMapScene(mapView: MapView?, mode: MapScheme) {
         currentMapScheme = mode
         mapView?.mapScene?.loadScene(mode) { mapError ->
+            if (mapError == MapError.OPERATION_CANCELLED) {
+                return@loadScene
+            }
             mapError?.let { Log.d("loadMapScene()", "Loading map failed: mapError: ${it.name}") }
         }
     }

@@ -27,6 +27,7 @@ import androidx.core.view.WindowInsetsCompat
 import com.here.sdk.core.GeoCoordinates
 import com.here.sdk.core.engine.*
 import com.here.sdk.core.errors.InstantiationErrorException
+import com.here.sdk.mapview.MapError
 import com.here.sdk.mapview.MapMeasure
 import com.here.sdk.mapview.MapScheme
 import com.here.sdk.mapview.MapView
@@ -128,6 +129,9 @@ class MainActivity : AppCompatActivity() {
     private fun loadMapScene() {
         // Load a scene from the HERE SDK to render the map with a map scheme.
         mapView?.mapScene?.loadScene(MapScheme.NORMAL_DAY) { mapError ->
+            if (mapError == MapError.OPERATION_CANCELLED) {
+                return@loadScene
+            }
             if (mapError == null) {
                 val distanceInMeters = (1000 * 10).toDouble()
                 val mapMeasureZoom = MapMeasure(MapMeasure.Kind.DISTANCE_IN_METERS, distanceInMeters)

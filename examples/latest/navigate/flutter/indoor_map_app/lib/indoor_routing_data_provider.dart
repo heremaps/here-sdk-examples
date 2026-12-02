@@ -22,7 +22,6 @@ import 'package:indoor_map_app/indoor_routing_data_provider_interface.dart';
 import 'package:indoor_map_app/venue_data_provider_interface.dart';
 import 'package:indoor_map_app/venue_error_data.dart';
 import 'package:here_sdk/core.dart';
-import 'package:here_sdk/core.errors.dart';
 import 'package:here_sdk/mapview.dart';
 import 'package:here_sdk/routing.dart' as routing;
 import 'package:here_sdk/venue.control.dart';
@@ -35,13 +34,7 @@ enum RoutingUIState { hidden, spacePreview, mainRoutingMenu, spaceSelectionList 
 
 enum EditingField { source, destination }
 
-enum IndoorMarkerName { unknown, source, destination, walk, drive }
-
 Anchor2D middleBottomAnchor = Anchor2D.withHorizontalAndVertical(0.5, 1.0);
-Anchor2D centerAnchor = Anchor2D.withHorizontalAndVertical(0.5, 0.5);
-String get tag => 'IndoorUtils';
-const int indoorMarkerHeight = 64;
-const int indoorMarkerWidth = 64;
 const int indoorDestinationMarkerHeight = 100;
 const int indoorDestinationMarkerWidth = 100;
 
@@ -83,7 +76,6 @@ class IndoorRoutingDataProvider extends ChangeNotifier implements IndoorRoutingD
   late IndoorRoutingEngine routingEngine;
   late IndoorRoutingController controller;
   final IndoorRouteOptions routeOptions = IndoorRouteOptions();
-  final IndoorRouteStyle routeStyle = IndoorRouteStyle();
   MapMarker? dstMarker;
   MapImage? dstMarkerImage = MapImage.withFilePathAndWidthAndHeight(
     'assets/indoor_route_end.svg',
@@ -93,13 +85,6 @@ class IndoorRoutingDataProvider extends ChangeNotifier implements IndoorRoutingD
   bool isRouteCalculating = false;
   bool isRouteRenderedOnMap = false;
   String? routingWarningMsg;
-  final List<routing.IndoorLevelChangeFeatures> _pedestrianFeatures = <routing.IndoorLevelChangeFeatures>[
-    routing.IndoorLevelChangeFeatures.elevator,
-    routing.IndoorLevelChangeFeatures.escalator,
-    routing.IndoorLevelChangeFeatures.stairs,
-    routing.IndoorLevelChangeFeatures.pedestrianRamp,
-    routing.IndoorLevelChangeFeatures.elevatorBank,
-  ];
 
   void initializeIndoorRoutingDataProvider(
     VenueEngine engine,
@@ -123,125 +108,6 @@ class IndoorRoutingDataProvider extends ChangeNotifier implements IndoorRoutingD
     venueMap = venueEngine!.venueMap;
     routingEngine = IndoorRoutingEngine(venueEngine!.venueService);
     controller = IndoorRoutingController(venueMap, _mapController);
-    _setupIndoorRouteStyle();
-  }
-
-  MapMarker? getMapMarkerFromSvgFile(IndoorMarkerName name) {
-    MapImage markerImage;
-    String svgFileName = '';
-    int height = indoorMarkerHeight;
-    int width = indoorMarkerWidth;
-    Anchor2D anchor = middleBottomAnchor;
-    try {
-      if (name == IndoorMarkerName.walk) {
-        svgFileName = 'assets/indoor_walk.svg';
-      } else if (name == IndoorMarkerName.drive) {
-        svgFileName = 'assets/indoor_drive.svg';
-      } else if (name == IndoorMarkerName.source) {
-        svgFileName = 'assets/indoor_route_start.svg';
-        anchor = centerAnchor;
-      } else if (name == IndoorMarkerName.destination) {
-        svgFileName = 'assets/indoor_route_end.svg';
-        height = indoorDestinationMarkerHeight;
-        width = indoorDestinationMarkerWidth;
-      }
-      if (svgFileName.isEmpty) {
-        debugPrint('$tag: No SVG file found for feature: $name');
-        return null;
-      }
-      markerImage = MapImage.withFilePathAndWidthAndHeight(svgFileName, width, height);
-      return MapMarker.withAnchor(GeoCoordinates(0.0, 0.0), markerImage, anchor);
-    } on InstantiationException catch (e) {
-      debugPrint('$tag: Map Marker Image creation from SVG failed for feature: $name, with reason: $e');
-    }
-    return null;
-  }
-
-  MapMarker? getFeatureMapMarkerFromSvgFile(routing.IndoorLevelChangeFeatures feature, int deltaZ) {
-    // deltaZ = 0 => No vertical level change.
-    // deltaZ = 1 => Up marker to indicate move to upper level.
-    // deltaZ = -1 => Down marker to indicate move to lower level.
-    MapImage markerImage;
-    String svgFileName = '';
-    try {
-      if (feature == routing.IndoorLevelChangeFeatures.elevator) {
-        switch (deltaZ) {
-          case 0:
-            svgFileName = 'assets/indoor_elevator.svg';
-            break;
-          case 1:
-            svgFileName = 'assets/indoor_elevator_up.svg';
-            break;
-          case -1:
-            svgFileName = 'assets/indoor_elevator_down.svg';
-            break;
-        }
-      } else if (feature == routing.IndoorLevelChangeFeatures.escalator) {
-        switch (deltaZ) {
-          case 0:
-            svgFileName = 'assets/indoor_escalator.svg';
-            break;
-          case 1:
-            svgFileName = 'assets/indoor_escalator_up.svg';
-            break;
-          case -1:
-            svgFileName = 'assets/indoor_escalator_down.svg';
-            break;
-        }
-      } else if (feature == routing.IndoorLevelChangeFeatures.pedestrianRamp) {
-        switch (deltaZ) {
-          case 0:
-            svgFileName = 'assets/indoor_ramp.svg';
-            break;
-          case 1:
-            svgFileName = 'assets/indoor_ramp_up.svg';
-            break;
-          case -1:
-            svgFileName = 'assets/indoor_ramp_down.svg';
-            break;
-        }
-      } else if (feature == routing.IndoorLevelChangeFeatures.stairs) {
-        switch (deltaZ) {
-          case 0:
-            svgFileName = 'assets/indoor_stair.svg';
-            break;
-          case 1:
-            svgFileName = 'assets/indoor_stair_up.svg';
-            break;
-          case -1:
-            svgFileName = 'assets/indoor_stair_down.svg';
-            break;
-        }
-      } else {
-        debugPrint('$tag: Map Marker Image creation from SVG not supported for feature: $feature');
-      }
-
-      if (svgFileName.isEmpty) {
-        debugPrint('$tag: No SVG file found for feature: $feature, delta: $deltaZ');
-        return null;
-      }
-      markerImage = MapImage.withFilePathAndWidthAndHeight(svgFileName, indoorMarkerWidth, indoorMarkerHeight);
-      return MapMarker.withAnchor(GeoCoordinates(0.0, 0.0), markerImage, middleBottomAnchor);
-    } on InstantiationException catch (e) {
-      debugPrint(
-        '$tag: Map Marker Image creation from SVG failed for feature: $feature, delta:$deltaZ, with reason: $e',
-      );
-    }
-    return null;
-  }
-
-  void _setupIndoorRouteStyle() {
-    routeStyle.startMarker = getMapMarkerFromSvgFile(IndoorMarkerName.source);
-    routeStyle.destinationMarker = getMapMarkerFromSvgFile(IndoorMarkerName.destination);
-    routeStyle.walkMarker = getMapMarkerFromSvgFile(IndoorMarkerName.walk);
-    routeStyle.driveMarker = getMapMarkerFromSvgFile(IndoorMarkerName.drive);
-
-    for (final routing.IndoorLevelChangeFeatures feature in _pedestrianFeatures) {
-      final MapMarker? marker = getFeatureMapMarkerFromSvgFile(feature, 0);
-      final MapMarker? upMarker = getFeatureMapMarkerFromSvgFile(feature, 1);
-      final MapMarker? downMarker = getFeatureMapMarkerFromSvgFile(feature, -1);
-      routeStyle.setIndoorMarkersFor(feature, upMarker, downMarker, marker);
-    }
   }
 
   @override
@@ -354,7 +220,7 @@ class IndoorRoutingDataProvider extends ChangeNotifier implements IndoorRoutingD
         setRoutingWarningMsg('Source and destination are the same');
         return;
       }
-      controller.showRoute(route, routeStyle);
+      controller.showRouteWithDefaultStyle(route);
 
       if (selectedVenue?.selectedLevel != selectedSource?.level) {
         selectedVenue?.selectedLevel = selectedSource!.level;

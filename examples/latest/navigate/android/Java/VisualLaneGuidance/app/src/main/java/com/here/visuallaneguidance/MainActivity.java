@@ -20,6 +20,7 @@
 package com.here.visuallaneguidance;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.util.Log;
 import android.widget.TextView;
@@ -33,6 +34,7 @@ import com.here.sdk.core.engine.AuthenticationMode;
 import com.here.sdk.core.engine.SDKNativeEngine;
 import com.here.sdk.core.engine.SDKOptions;
 import com.here.sdk.core.errors.InstantiationErrorException;
+import com.here.sdk.mapview.MapError;
 import com.here.sdk.mapview.MapMeasure;
 import com.here.sdk.mapview.MapSceneLoadOptions;
 import com.here.sdk.mapview.MapSceneLoadOptionsBuilder;
@@ -144,6 +146,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setCameraMode(CameraAction action, String toastMessage) {
+        if (visualLaneGuidanceExample == null) {
+            return;
+        }
+
         action.execute();
         updateInfoText();
         showToast(toastMessage);
@@ -216,7 +222,6 @@ public class MainActivity extends AppCompatActivity {
         return "not selected";
     }
 
-    // Note that this example app does not require any special permissions.
     private void handleAndroidPermissions() {
         permissionsRequestor = new PermissionsRequestor(this);
         permissionsRequestor.request(new PermissionsRequestor.ResultListener(){
@@ -255,6 +260,9 @@ public class MainActivity extends AppCompatActivity {
 
         // Load a scene from the HERE SDK to render the map with a map scheme and selected map features.
         mapView.getMapScene().loadScene(mapSceneLoadOptions, mapError -> {
+            if (mapError == MapError.OPERATION_CANCELLED) {
+                return;
+            }
             if (mapError == null) {
                 if (visualLaneGuidanceExample == null) {
                     double distanceInMeters = 1000 * 10;
@@ -263,6 +271,8 @@ public class MainActivity extends AppCompatActivity {
                             new GeoCoordinates(37.53931,-122.05891), mapMeasureZoom);
 
                     visualLaneGuidanceExample = new VisualLaneGuidanceExample(MainActivity.this, mapView);
+                    visualLaneGuidanceExample.onScreenOrientationChanged(
+                            getResources().getConfiguration().orientation);
                 }
                 updateInfoText();
             } else {
@@ -281,6 +291,25 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         mapView.onResume();
         super.onResume();
+    }
+
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+
+        if (visualLaneGuidanceExample == null) {
+            return;
+        }
+
+        switch (newConfig.orientation) {
+            case Configuration.ORIENTATION_LANDSCAPE:
+            case Configuration.ORIENTATION_PORTRAIT:
+                visualLaneGuidanceExample.onScreenOrientationChanged(newConfig.orientation);
+                updateInfoText();
+                break;
+            default:
+                break;
+        }
     }
 
     @Override

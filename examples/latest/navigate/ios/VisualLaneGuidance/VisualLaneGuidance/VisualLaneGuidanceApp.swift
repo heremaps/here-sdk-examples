@@ -108,6 +108,10 @@ struct ContentView: View {
             // ContentView appeared, now we start the example.
             startExample(mapView)
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in
+            example?.onScreenOrientationChanged(screenOrientation: currentScreenOrientation())
+            updateStatus()
+        }
     }
 
     private func startExample(_ mapView: MapView) {
@@ -122,6 +126,7 @@ struct ContentView: View {
             zoom: distanceInMeters)
 
         example = VisualLaneGuidanceExample(mapView: mapView)
+        example?.onScreenOrientationChanged(screenOrientation: currentScreenOrientation())
 
         // Load the map scene using a map scheme to render the map with.
         mapView.mapScene.loadScene(mapScheme: currentMapScheme, completion: onLoadScene)
@@ -129,6 +134,9 @@ struct ContentView: View {
 
     // Completion handler for loadScene().
     private func onLoadScene(mapError: MapError?) {
+        if mapError == .operationCancelled {
+            return
+        }
         guard mapError == nil else {
             showError("Error: Map scene not loaded, \(String(describing: mapError))")
             return
@@ -179,6 +187,25 @@ struct ContentView: View {
 
     private func showError(_ message: String) {
         statusText = message
+    }
+
+    private func currentScreenOrientation() -> CameraBehaviorConfigurator.ScreenOrientation {
+        if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
+            switch scene.interfaceOrientation {
+            case .landscapeLeft, .landscapeRight:
+                return .landscape
+            case .portrait, .portraitUpsideDown:
+                return .portrait
+            default:
+                break
+            }
+        }
+
+        let deviceOrientation = UIDevice.current.orientation
+        if deviceOrientation == .landscapeLeft || deviceOrientation == .landscapeRight {
+            return .landscape
+        }
+        return .portrait
     }
 }
 

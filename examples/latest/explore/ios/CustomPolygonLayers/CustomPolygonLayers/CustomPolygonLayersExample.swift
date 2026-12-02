@@ -72,6 +72,9 @@ class CustomPolygonLayersExample {
 
     // Completion handler for loadScene().
     private func onLoadScene(mapError: MapError?) {
+        if mapError == .operationCancelled {
+            return
+        }
         guard mapError == nil else {
             print("Error: Map scene not loaded, \(String(describing: mapError))")
             return

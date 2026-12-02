@@ -90,18 +90,11 @@ public class VenueTapHandler: ObservableObject {
         if let position = mapView.viewToGeoCoordinates(viewCoordinates: origin) {
             if let selectedVenue = venueMap.selectedVenue, let topology = venueMap.getTopology(position: position) {
                 selectTopology(venue: selectedVenue, topology: topology, position: position)
+            } else if let selectedVenue = venueMap.selectedVenue, let geometry = venueMap.getGeometry(position: position) {
+                selectGeometry(venue: selectedVenue, geometry: geometry, center: false, skipMarker: skipMarkerOnSelect, markerPosition: position)
+                isGeometryTapped = true
             } else {
-                // If the tap point was inside a selected venue, try to pick a geometry inside.
-                // Otherwise try to select another venue, if the tap point was on top of one of them.
-                if let selectedVenue = venueMap.selectedVenue, let geometry = venueMap.getGeometry(position: position) {
-                    selectGeometry(venue: selectedVenue, geometry: geometry, center: false, skipMarker: skipMarkerOnSelect, markerPosition: position)
-                    isGeometryTapped = true
-                } else if let venue = venueMap.getVenue(position: position) {
-                    venueMap.selectedVenue = venue
-                    isGeometryTapped = false
-                } else {
-                    isGeometryTapped = false
-                }
+                isGeometryTapped = false
             }
         }
     }

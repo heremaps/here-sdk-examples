@@ -71,7 +71,16 @@ class _MyAppState extends State<MyApp> {
     hereMapController.camera.lookAtPointWithMeasure(GeoCoordinates(52.530932, 13.384915), mapMeasureZoom);
 
     // Load the map scene using a map scheme to render the map with.
-    hereMapController.mapScene.loadSceneForMapScheme(MapScheme.normalDay, (MapError? error) {
+    hereMapController.mapScene.loadSceneForMapScheme(MapScheme.normalDay, (
+      MapError? error,
+    ) {
+      // If multiple asynchronous scene loads are pending, the HERE SDK applies the newest request
+      // and completes earlier requests with this error.
+      if (error == MapError.operationCancelled) {
+        print('Map scene load was cancelled.');
+        return;
+      }
+
       if (error != null) {
         print('Map scene not loaded. MapError: ${error.toString()}');
       }

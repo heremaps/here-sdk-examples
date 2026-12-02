@@ -155,6 +155,9 @@ public class MainActivity extends AppCompatActivity {
 
     private void loadMapScene() {
         mapView.getMapScene().loadScene(MapScheme.NORMAL_DAY, mapError -> {
+            if (mapError == MapError.OPERATION_CANCELLED) {
+                return;
+            }
             if (mapError == null) {
                 Log.e(TAG, "onLoadScene Success");
             } else {
