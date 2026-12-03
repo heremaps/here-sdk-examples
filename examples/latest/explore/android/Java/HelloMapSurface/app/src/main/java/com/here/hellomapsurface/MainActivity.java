@@ -286,6 +286,9 @@ public class MainActivity extends AppCompatActivity implements SurfaceHolder.Cal
         mapSurface.getMapScene().loadScene(MapScheme.NORMAL_DAY, new MapScene.LoadSceneCallback() {
             @Override
             public void onLoadScene(@Nullable MapError mapError) {
+                if (mapError == MapError.OPERATION_CANCELLED) {
+                    return;
+                }
                 if (mapError != null) {
                     Log.d(TAG, "Loading map failed: mapError: " + mapError.name());
                 }

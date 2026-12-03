@@ -59,6 +59,9 @@ class TrafficExample : TapDelegate {
 
     // Completion handler for loadScene().
     private func onLoadScene(mapError: MapError?) {
+        if mapError == .operationCancelled {
+            return
+        }
         if let mapError = mapError {
             print("Error: Map scene not loaded, \(String(describing: mapError))")
         }

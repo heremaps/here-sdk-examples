@@ -22,6 +22,7 @@ package com.here.custommapstyleskotlin
 import android.content.Context
 import android.util.Log
 import com.here.sdk.core.GeoCoordinates
+import com.here.sdk.mapview.MapError
 import com.here.sdk.mapview.MapMeasure
 import com.here.sdk.mapview.MapScheme
 import com.here.sdk.mapview.MapView
@@ -57,6 +58,9 @@ class CustomMapStylesExample(private val context: Context, private val mapView: 
         }
 
         mapView.mapScene.loadScene("" + fileName) { mapError ->
+            if (mapError == MapError.OPERATION_CANCELLED) {
+                return@loadScene
+            }
             if (mapError == null) {
                 // Scene loaded.
             } else {
@@ -67,6 +71,9 @@ class CustomMapStylesExample(private val context: Context, private val mapView: 
 
     fun unloadButtonClicked() {
         mapView.mapScene.loadScene(MapScheme.NORMAL_DAY) { mapError ->
+            if (mapError == MapError.OPERATION_CANCELLED) {
+                return@loadScene
+            }
             if (mapError == null) {
                 // Scene loaded.
             } else {

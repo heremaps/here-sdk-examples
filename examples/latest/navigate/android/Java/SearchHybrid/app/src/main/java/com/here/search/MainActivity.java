@@ -113,6 +113,9 @@ public class MainActivity extends AppCompatActivity {
         mapView.getMapScene().loadScene(MapScheme.NORMAL_DAY, new MapScene.LoadSceneCallback() {
             @Override
             public void onLoadScene(@Nullable MapError mapError) {
+                if (mapError == MapError.OPERATION_CANCELLED) {
+                    return;
+                }
                 if (mapError == null) {
                     searchExample = new SearchExample(MainActivity.this, mapView);
                     w3wSearchExample = new W3WSearchExample(MainActivity.this, mapView);

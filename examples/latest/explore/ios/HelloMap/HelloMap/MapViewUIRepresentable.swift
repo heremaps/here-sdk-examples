@@ -38,6 +38,13 @@ struct MapViewUIRepresentable: UIViewRepresentable {
         
         // Inlined completion handler for onLoadScene().
         func onLoadScene(mapError: MapError?) {
+            // If multiple asynchronous scene loads are pending, the HERE SDK applies the newest request
+            // and completes earlier requests with this error.
+            if mapError == .operationCancelled {
+                print("Map scene load was cancelled.")
+                return
+            }
+
             guard mapError == nil else {
                 print("Error: Map scene not loaded, \(String(describing: mapError))")
                 return

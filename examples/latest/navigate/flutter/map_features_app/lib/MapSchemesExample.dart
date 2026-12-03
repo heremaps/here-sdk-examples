@@ -29,6 +29,9 @@ class MapSchemesExample {
 
   void loadSceneForMapScheme(MapScheme mapscheme) {
     _mapScene.loadSceneForMapScheme(mapscheme, (MapError? error) {
+      if (error == MapError.operationCancelled) {
+        return;
+      }
       if (error == null) {
         // Map scene loaded successfully
         _mapScheme = mapscheme;

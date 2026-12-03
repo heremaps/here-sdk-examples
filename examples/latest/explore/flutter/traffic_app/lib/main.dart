@@ -91,6 +91,9 @@ class _MyAppState extends State<MyApp> {
 
   void _onMapCreated(HereMapController hereMapController) {
     hereMapController.mapScene.loadSceneForMapScheme(MapScheme.liteDay, (MapError? error) {
+      if (error == MapError.operationCancelled) {
+        return;
+      }
       if (error == null) {
         _trafficExample = TrafficExample(_showDialog, hereMapController);
         _routingExample = RoutingExample(_showDialog, hereMapController);

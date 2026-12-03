@@ -67,6 +67,9 @@ class _MyAppState extends State<MyApp> {
 
   void _onMapCreated(HereMapController hereMapController) {
     hereMapController.mapScene.loadSceneForMapScheme(MapScheme.normalDay, (MapError? error) {
+      if (error == MapError.operationCancelled) {
+        return;
+      }
       if (error == null) {
         GesturesExample(_showDialog, hereMapController);
       } else {

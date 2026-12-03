@@ -75,6 +75,7 @@ class VenueTapController {
   final Anchor2D anchor2D = Anchor2D.withHorizontalAndVertical(0.5, 1.0);
   late VenueLevelSelectionListener levelChangeListener;
   late VenueDrawingSelectionListener drawingChangeListener;
+
   // When true, onLevelChanged skips deselect during intentional list selection.
   bool _isSelectingFromList = false;
 
@@ -115,6 +116,10 @@ class VenueTapController {
     final GeoCoordinates? position = hereMapController!.viewToGeoCoordinates(origin);
     if (position == null) return;
 
+    if (venueMap?.selectedVenue == null) {
+      return;
+    }
+
     final VenueTopology? topology = venueMap?.getTopology(position);
     final VenueGeometry? geometry = venueMap?.getGeometry(position);
 
@@ -123,10 +128,7 @@ class VenueTapController {
     } else if (geometry != null) {
       selectGeometry(geometry, position, false);
     } else {
-      final Venue? venue = venueMap?.getVenue(position);
-      if (venue != null) {
-        venueMap?.selectedVenue = venue;
-      }
+      debugPrint('VenueTapController, Geometry or Topology not found on tapped position. Tap Ignored.');
     }
   }
 

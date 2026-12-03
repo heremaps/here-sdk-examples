@@ -48,6 +48,7 @@ import com.here.mapitemskotlin.DropdownMenu
 import com.here.sdk.core.GeoCoordinates
 import com.here.sdk.core.engine.*
 import com.here.sdk.core.errors.InstantiationErrorException
+import com.here.sdk.mapview.MapError
 import com.here.sdk.mapview.MapMeasure
 import com.here.sdk.mapview.MapProjection
 import com.here.sdk.mapview.MapScheme
@@ -216,6 +217,9 @@ class MainActivity : ComponentActivity() {
 
         // Load a scene from the HERE SDK to render the map with a map scheme.
         mapViewNonNull.mapScene.loadScene(MapScheme.NORMAL_DAY) { mapError ->
+            if (mapError == MapError.OPERATION_CANCELLED) {
+                return@loadScene
+            }
             if (mapError == null) {
                 mapSchemesExample = MapSchemesExample()
                 mapFeaturesExample = MapFeaturesExample(mapViewNonNull.mapScene)

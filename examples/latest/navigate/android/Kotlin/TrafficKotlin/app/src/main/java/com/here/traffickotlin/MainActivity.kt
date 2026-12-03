@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.here.sdk.core.engine.*
 import com.here.sdk.core.errors.InstantiationErrorException
+import com.here.sdk.mapview.MapError
 import com.here.sdk.mapview.MapScheme
 import com.here.sdk.mapview.MapView
 import com.here.sdk.units.core.utils.EnvironmentLogger
@@ -199,6 +200,9 @@ class MainActivity : ComponentActivity() {
 
         // Load a scene from the HERE SDK to render the map with a map scheme.
         mapViewNonNull.mapScene.loadScene(MapScheme.LITE_DAY) { mapError ->
+            if (mapError == MapError.OPERATION_CANCELLED) {
+                return@loadScene
+            }
             if (mapError == null) {
                 trafficExample = TrafficExample(this@MainActivity, mapViewNonNull)
                 routingExample = RoutingExample(this@MainActivity, mapViewNonNull)

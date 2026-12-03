@@ -52,6 +52,7 @@ import com.here.sdk.core.engine.*
 import com.here.sdk.core.errors.InstantiationErrorException
 import com.here.sdk.gestures.GestureState
 import com.here.sdk.gestures.LongPressListener
+import com.here.sdk.mapview.MapError
 import com.here.sdk.mapview.MapImageFactory
 import com.here.sdk.mapview.MapMarker
 import com.here.sdk.mapview.MapMeasure
@@ -240,6 +241,9 @@ class MainActivity : ComponentActivity() {
     private fun loadMapScene() {
         // Load a scene from the HERE SDK to render the map with a map scheme.
         mapView!!.mapScene.loadScene(MapScheme.NORMAL_DAY) { mapError ->
+            if (mapError == MapError.OPERATION_CANCELLED) {
+                return@loadScene
+            }
             if (mapError == null) {
                 val distanceInMeters = (1000 * 10).toDouble()
                 val mapMeasureZoom = MapMeasure(MapMeasure.Kind.DISTANCE_IN_METERS, distanceInMeters)

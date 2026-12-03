@@ -29,7 +29,6 @@ public class IndoorRoutingHandler: ObservableObject {
     private var routingEngine: IndoorRoutingEngine?
     private var routingController: IndoorRoutingController?
     private var routeOptions: IndoorRouteOptions = IndoorRouteOptions()
-    private var routeStyle: IndoorRouteStyle = IndoorRouteStyle()
 
     @Published var isCalculatingRoute = false
     @Published var routeError: String?
@@ -55,55 +54,6 @@ public class IndoorRoutingHandler: ObservableObject {
 
         routingEngine = IndoorRoutingEngine(_: venueService)
         routingController = IndoorRoutingController(_: venueMap, mapView: mapView)
-
-        let middleBottomAnchor = Anchor2D(horizontal: 0.5, vertical: 1.0)
-        routeStyle.startMarker = initMapMarker(name: "indoor_route_start", anchor: Anchor2D(horizontal: 0.5, vertical: 0.5))
-        routeStyle.destinationMarker = initMapMarker(name: "ic_route_end", anchor: middleBottomAnchor)
-        routeStyle.walkMarker = initMapMarker(name: "indoor_walk")
-        routeStyle.driveMarker = initMapMarker(name: "indoor_drive")
-
-        let features: [IndoorLevelChangeFeatures] = [.stairs, .elevator, .escalator, .ramp]
-        for feature in features {
-            let featureString = toFeatureString(feature: feature)
-            let marker = initMapMarker(name: "indoor_" + featureString)
-            let upMarker = initMapMarker(name: "indoor_" + featureString + "_up")
-            let downMarker = initMapMarker(name: "indoor_" + featureString + "_down")
-            routeStyle.setIndoorMarkersFor(
-                feature: feature, upMarker: upMarker, downMarker: downMarker, exitMarker: marker)
-        }
-    }
-
-    private func initMapMarker(name: String, anchor: Anchor2D = Anchor2D(horizontal: 0.5, vertical: 0.5)) -> MapMarker? {
-        if let image = UIImage(named: name), let pngData = image.pngData() {
-            let markerImage = MapImage(pixelData: pngData, imageFormat: .png)
-            return MapMarker(at: GeoCoordinates(latitude: 0.0, longitude: 0.0), image: markerImage, anchor: anchor)
-        }
-        return nil
-    }
-
-    private func toFeatureString(feature: IndoorLevelChangeFeatures) -> String {
-        switch feature {
-        case .elevator:
-            return "elevator"
-        case .escalator:
-            return "escalator"
-        case .stairs:
-            return "stairs"
-        case .ramp:
-            return "ramp"
-        case .pedestrianRamp:
-            return "pedestrianRamp"
-        case .driveRamp:
-            return "driveRamp"
-        case .carLift:
-            return "carLift"
-        case .elevatorBank:
-            return "elevatorBank"
-        case .connector:
-            return "connector"
-        @unknown default:
-            return "connector"
-        }
     }
 
     /// Calculate and display a route between source and destination geometries.
@@ -164,7 +114,7 @@ public class IndoorRoutingHandler: ObservableObject {
 
                 // 3. If routes exist, show the route
                 if let routes = routes, let firstRoute = routes.first {
-                    self.routingController?.showRoute(route: firstRoute, style: self.routeStyle)
+                    self.routingController?.showRoute(route: firstRoute)
                 }
             }
         }

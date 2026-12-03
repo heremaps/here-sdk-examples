@@ -37,6 +37,9 @@ class CustomMapStyleExample {
     File file = File("assets/custom-dark-style-neon-rds.zip");
     String filePath = file.path;
     _hereMapController.mapScene.loadSceneFromConfigurationFile(filePath, (MapError? error) {
+      if (error == MapError.operationCancelled) {
+        return;
+      }
       if (error == null) {
         // Scene loaded.
       } else {
@@ -47,6 +50,9 @@ class CustomMapStyleExample {
 
   void loadDefaultMapStyle() {
     _hereMapController.mapScene.loadSceneForMapScheme(MapScheme.normalDay, (MapError? error) {
+      if (error == MapError.operationCancelled) {
+        return;
+      }
       if (error == null) {
         // Scene loaded.
       } else {

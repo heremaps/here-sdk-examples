@@ -14,6 +14,7 @@ import com.here.sdk.core.Color;
 import com.here.sdk.core.GeoCircle;
 import com.here.sdk.core.GeoCoordinates;
 import com.here.sdk.core.GeoPolygon;
+import com.here.sdk.mapview.MapError;
 import com.here.sdk.mapview.MapMeasure;
 import com.here.sdk.mapview.MapPolygon;
 import com.here.sdk.mapview.MapScheme;
@@ -57,6 +58,9 @@ public class SecondaryActivity extends AppCompatActivity {
     private void loadMapScene() {
         // Load a scene from the HERE SDK to render the map with a map scheme.
         mapView.getMapScene().loadScene(MapScheme.NORMAL_DAY, mapError -> {
+            if (mapError == MapError.OPERATION_CANCELLED) {
+                return;
+            }
             if (mapError == null) {
                 double distanceInMeters = 1000 * 5;
                 MapMeasure mapMeasureZoom = new MapMeasure(MapMeasure.Kind.DISTANCE_IN_METERS, distanceInMeters);

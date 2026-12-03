@@ -190,6 +190,9 @@ class MyAppState extends State<MyApp> implements UICallback {
 
     // Load the map scene using a map scheme to render the map with.
     _hereMapController?.mapScene.loadSceneForMapScheme(MapScheme.normalDay, (MapError? error) {
+      if (error == MapError.operationCancelled) {
+        return;
+      }
       if (error == null) {
         _hereMapController?.mapScene.enableFeatures({MapFeatures.lowSpeedZones: MapFeatureModes.lowSpeedZonesAll});
         _truckGuidanceExample = TruckGuidanceExample(_showDialog, hereMapController);

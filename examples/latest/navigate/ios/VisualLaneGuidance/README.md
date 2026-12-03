@@ -13,7 +13,7 @@ Features demonstrated:
 - **Turn-by-turn navigation**: Uses the `VisualNavigator` with `startRendering()` to display a navigation arrow and guide the user along the route.
 - **Location simulation**: Uses the `LocationSimulator` to replay movement along the calculated route.
 - **Transition camera behavior**: Demonstrates automatic HD/SD transitions with `TransitionCameraBehavior` based on HD map data availability.
-- **Automotive camera behavior**: Demonstrates `AutomotiveCameraBehavior` configured from the `AutomotiveCameraConfig.json` asset.
+- **Automotive camera behavior**: Demonstrates `AutomotiveCameraBehavior` configured from `CameraBehaviorConfigurator` using `.portrait` orientation.
 - **Map scheme switching**: Lets you switch between `NORMAL_DAY` and `CLUSTER_DAY` map schemes.
 
 Build instructions:

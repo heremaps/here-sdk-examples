@@ -46,6 +46,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.here.customrasterlayerskotlin.ui.theme.CustomRasterLayersTheme
 import com.here.sdk.core.engine.*
 import com.here.sdk.core.errors.InstantiationErrorException
+import com.here.sdk.mapview.MapError
 import com.here.sdk.mapview.MapScheme
 import com.here.sdk.mapview.MapView
 import com.here.sdk.units.core.utils.EnvironmentLogger
@@ -214,6 +215,9 @@ class MainActivity : ComponentActivity() {
 
         // Load a scene from the HERE SDK to render the map with a map scheme.
         mapViewNonNull.mapScene.loadScene(MapScheme.NORMAL_DAY) { mapError ->
+            if (mapError == MapError.OPERATION_CANCELLED) {
+                return@loadScene
+            }
             mapError?.let {
                 Log.d(TAG, "onLoadScene failed: $mapError")
                 return@loadScene

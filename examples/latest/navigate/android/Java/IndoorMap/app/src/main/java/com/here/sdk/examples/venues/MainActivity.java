@@ -56,6 +56,7 @@ import com.here.sdk.core.engine.SDKNativeEngine;
 import com.here.sdk.core.engine.SDKOptions;
 import com.here.sdk.core.errors.InstantiationErrorException;
 import com.here.sdk.gestures.TapListener;
+import com.here.sdk.mapview.MapError;
 import com.here.sdk.mapview.MapFeatures;
 import com.here.sdk.mapview.MapMeasure;
 import com.here.sdk.mapview.MapScheme;
@@ -427,6 +428,9 @@ public class MainActivity extends AppCompatActivity {
     private void loadMapScene() {
         // Load a scene from the HERE SDK to render the map with a map scheme.
         mapView.getMapScene().loadScene(MapScheme.NORMAL_DAY, mapError -> {
+            if (mapError == MapError.OPERATION_CANCELLED) {
+                return;
+            }
             if (mapError == null) {
                 setWatermark();
                 double distanceInMeters = 1000 * 10;
@@ -841,6 +845,9 @@ public class MainActivity extends AppCompatActivity {
     private void loadBaseMap() {
         // Load a scene from the HERE SDK to render the map with a map scheme.
         mapView.getMapScene().loadScene(MapScheme.NORMAL_DAY, mapError -> {
+            if (mapError == MapError.OPERATION_CANCELLED) {
+                return;
+            }
             if (mapError == null) {
                 setWatermark();
                 double distanceInMeters = 1000 * 10;

@@ -81,6 +81,9 @@ class _EVRoutingAppState extends State<EVRoutingApp> {
 
   void _onMapCreated(HereMapController hereMapController) {
     hereMapController.mapScene.loadSceneForMapScheme(MapScheme.normalDay, (MapError? error) {
+      if (error == MapError.operationCancelled) {
+        return;
+      }
       if (error == null) {
         _evRoutingExample = EVRoutingExample(_showDialog, hereMapController);
       } else {

@@ -55,6 +55,8 @@ class MapItemsExample(private val context: Context, private val mapView: MapView
     private val mapMarkerClusterList = arrayListOf<MapMarkerCluster>()
     private val locationIndicatorList = arrayListOf<LocationIndicator>()
 
+    private var textMapMarker: MapMarker? = null
+
     init {
         // Setting a tap handler to pick markers from map.
         setTapGestureHandler();
@@ -110,6 +112,9 @@ class MapItemsExample(private val context: Context, private val mapView: MapView
     }
 
     fun showMapMarkerWithText() {
+        if (textMapMarker != null) {
+            return
+        }
         val mapImage = MapImageFactory.fromResource(context.resources, R.drawable.poi)
 
         // The bottom, middle position should point to the location.
@@ -153,7 +158,30 @@ class MapItemsExample(private val context: Context, private val mapView: MapView
         mapMarker.metadata = metadata
 
         mapView.mapScene.addMapMarker(mapMarker)
+        textMapMarker = mapMarker
         mapMarkerList.add(mapMarker)
+    }
+
+    fun selectMarkerWithText() {
+        val marker = textMapMarker
+        if (marker == null) {
+            showDialog("SelectMarkerWithText", "Please add a map marker with text first.")
+            return
+        }
+        val selectedMarkerImage = MapImageFactory.fromResource(context.resources, R.drawable.poi_selected)
+        // After creation of a map marker, you can change its image on-the-fly.
+        // For example, this can be useful to visually indicate that a map marker was selected.
+        marker.image = selectedMarkerImage
+    }
+
+    fun unselectMarkerWithText() {
+        val marker = textMapMarker
+        if (marker == null) {
+            showDialog("UnselectMarkerWithText", "Please add a map marker with text first.")
+            return
+        }
+        val unselectedMarkerImage = MapImageFactory.fromResource(context.resources, R.drawable.poi)
+        marker.image = unselectedMarkerImage
     }
 
     fun showMapMarkerCluster() {
@@ -249,6 +277,8 @@ class MapItemsExample(private val context: Context, private val mapView: MapView
     fun clearMap() {
         mapView.mapScene.removeMapMarkers(mapMarkerList)
         mapMarkerList.clear()
+
+        textMapMarker = null
 
         for (mapMarker3D in mapMarker3DList) {
             mapView.mapScene.removeMapMarker3d(mapMarker3D!!)

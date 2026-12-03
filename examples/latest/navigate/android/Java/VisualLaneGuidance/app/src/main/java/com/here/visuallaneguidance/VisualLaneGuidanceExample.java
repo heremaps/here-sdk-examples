@@ -20,6 +20,7 @@
 package com.here.visuallaneguidance;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -82,6 +83,7 @@ public class VisualLaneGuidanceExample {
     private RouteSelection selectedRoute = RouteSelection.NONE;
     private MapPolyline routeMapPolyline = null;
     private final List<MapMarker> mapMarkerList = new ArrayList<>();
+    private boolean isLandscapeOrientation;
 
     private static final List<GeoCoordinates> CHICAGO_ROUTE = Arrays.asList(
             new GeoCoordinates(41.8756, -87.6622),
@@ -109,7 +111,7 @@ public class VisualLaneGuidanceExample {
             throw new RuntimeException("Initialization of VisualNavigator failed: " + e.error.name());
         }
 
-        cameraBehaviors = new CameraBehaviors(context, visualNavigator);
+        cameraBehaviors = new CameraBehaviors(visualNavigator);
     }
 
     public void useTransitionCameraBehavior() {
@@ -117,7 +119,13 @@ public class VisualLaneGuidanceExample {
     }
 
     public void useAutomotiveCameraBehavior() {
+        cameraBehaviors.onLiveCameraConfigUpdate(isLandscapeOrientation);
         cameraBehaviors.useAutomotiveCameraBehavior();
+    }
+
+    public void onScreenOrientationChanged(int orientation) {
+        isLandscapeOrientation = orientation == Configuration.ORIENTATION_LANDSCAPE;
+        cameraBehaviors.onLiveCameraConfigUpdate(isLandscapeOrientation);
     }
 
     public String getCameraBehaviorStatus() {
@@ -329,6 +337,8 @@ public class VisualLaneGuidanceExample {
         locationSimulator.setListener(location -> {
             // Feed location data into the VisualNavigator.
             visualNavigator.onLocationUpdated(location);
+            // Re-check automotive camera config on live location callbacks.
+            cameraBehaviors.onLiveCameraConfigUpdate(isLandscapeOrientation);
         });
         locationSimulator.start();
     }

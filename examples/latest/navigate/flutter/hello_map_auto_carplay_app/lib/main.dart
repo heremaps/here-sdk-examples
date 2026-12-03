@@ -132,6 +132,9 @@ class MyAppState extends State<MyApp> {
     hereMapController.mapScene.loadSceneForMapScheme(MapScheme.normalDay, (
       MapError? error,
     ) {
+      if (error == MapError.operationCancelled) {
+        return;
+      }
       if (error == null) {
         _helloMapExample = HelloMapExample(
           hereMapController,

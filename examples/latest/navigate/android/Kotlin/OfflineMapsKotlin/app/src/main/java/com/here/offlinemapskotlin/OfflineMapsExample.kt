@@ -48,6 +48,7 @@ import com.here.sdk.maploader.Region
 import com.here.sdk.maploader.RegionId
 import com.here.sdk.maploader.RepairPersistentMapCallback
 import com.here.sdk.maploader.SDKCache
+import com.here.sdk.mapview.MapError
 import com.here.sdk.mapview.MapMeasure
 import com.here.sdk.mapview.MapContext
 import com.here.sdk.mapview.MapScheme
@@ -560,6 +561,9 @@ class OfflineMapsExample(
         mapView.mapScene.loadScene(
             MapScheme.NORMAL_DAY
         ) { mapError ->
+            if (mapError == MapError.OPERATION_CANCELLED) {
+                return@loadScene
+            }
             if (mapError == null) {
                 Log.d(TAG, "onLoadScene Succeeded.")
                 repositionCamera()

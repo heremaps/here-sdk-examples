@@ -184,6 +184,9 @@ public class MainActivity extends AppCompatActivity {
         currentMapView.getMapScene().loadScene(MapScheme.NORMAL_DAY, new MapScene.LoadSceneCallback() {
             @Override
             public void onLoadScene(@Nullable MapError mapError) {
+                if (mapError == MapError.OPERATION_CANCELLED) {
+                    return;
+                }
                 if (mapError == null) {
                     mapSchemesExample = new MapSchemesExample();
                     mapFeaturesExample = new MapFeaturesExample(currentMapView.getMapScene());

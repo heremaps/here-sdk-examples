@@ -17,41 +17,48 @@
  * License-Filename: LICENSE
  */
 
-import 'dart:convert';
-
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:here_sdk/navigation.dart';
 
 // Owns and switches the camera behaviors used by the visual lane guidance example.
-// AutomotiveCameraBehavior is configured from JSON so tuning can be changed outside code.
+// AutomotiveCameraBehavior starts from the recommended portrait JSON configuration
+// provided by CameraBehaviorConfigurator.
 // TransitionCameraBehavior enables automatic switching between HD and SD camera behavior during guidance.
 // Note: Both TransitionCameraBehavior and AutomotiveCameraBehavior are beta features,
 // and related APIs are subject to change.
 class CameraBehaviors {
-  static const String _automotiveConfigAsset = 'assets/AutomotiveCameraConfig.json';
-
   final VisualNavigator visualNavigator;
   late final TransitionCameraBehavior transitionCameraBehavior;
-  late final AutomotiveCameraBehavior automotiveCameraBehavior;
+  late AutomotiveCameraBehavior automotiveCameraBehavior;
+  bool _isInitialized = false;
+  String? _lastCameraConfigJson;
+  CameraBehaviorConfiguratorScreenOrientation? _lastScreenOrientation;
   CameraBehavior? activeCameraBehavior;
 
   CameraBehaviors(this.visualNavigator);
 
   Future<void> initialize() async {
     transitionCameraBehavior = TransitionCameraBehavior.withRecommendedConfiguration();
-    final configJson = await _loadAutomotiveCameraConfig();
-    print('AutomotiveCameraConfig.json loaded (${configJson.length} chars).');
-    print(configJson);
+    final configJson = CameraBehaviorConfigurator.getDefaultCameraConfiguration(
+      CameraBehaviorConfiguratorScreenOrientation.portrait,
+    );
+    print('Retrieved automotive camera JSON: $configJson');
+    _lastCameraConfigJson = configJson;
+    _lastScreenOrientation = CameraBehaviorConfiguratorScreenOrientation.portrait;
     automotiveCameraBehavior = AutomotiveCameraBehavior.fromJson(configJson);
     automotiveCameraBehavior.activeCameraType = AutomotiveCameraBehaviorActiveCameraType.tracking;
     activeCameraBehavior = automotiveCameraBehavior;
     visualNavigator.cameraBehavior = activeCameraBehavior;
+    _isInitialized = true;
   }
 
   // Activates TransitionCameraBehavior for automatic switching between lane-level
   // visualization and the standard navigation view.
   // Note: TransitionCameraBehavior is a beta feature and related APIs are subject to change.
   void useTransitionCameraBehavior() {
+    if (!_isInitialized) {
+      return;
+    }
+
     activeCameraBehavior = transitionCameraBehavior;
     visualNavigator.cameraBehavior = activeCameraBehavior;
   }
@@ -59,9 +66,50 @@ class CameraBehaviors {
   // Activates AutomotiveCameraBehavior with tracking mode from the loaded JSON configuration.
   // Note: AutomotiveCameraBehavior is a beta feature and related APIs are subject to change.
   void useAutomotiveCameraBehavior() {
+    if (!_isInitialized) {
+      return;
+    }
+
     automotiveCameraBehavior.activeCameraType = AutomotiveCameraBehaviorActiveCameraType.tracking;
     activeCameraBehavior = automotiveCameraBehavior;
     visualNavigator.cameraBehavior = activeCameraBehavior;
+  }
+
+  // Callback entry point to apply runtime camera config updates when the app receives new events.
+  void onLiveCameraConfigUpdate(
+    CameraBehaviorConfiguratorScreenOrientation screenOrientation,
+  ) {
+    if (!_isInitialized) {
+      return;
+    }
+
+    final latestConfigJson = CameraBehaviorConfigurator.getDefaultCameraConfiguration(
+      screenOrientation,
+    );
+
+    final orientationChanged = _lastScreenOrientation != screenOrientation;
+    if (!orientationChanged && latestConfigJson == _lastCameraConfigJson) {
+      return;
+    }
+
+    final orientationLabel = screenOrientation == CameraBehaviorConfiguratorScreenOrientation.landscape
+        ? 'LANDSCAPE'
+        : 'PORTRAIT';
+
+    print('Detected live camera config update. Applying orientation: $orientationLabel.');
+
+    final updatedCameraBehavior = AutomotiveCameraBehavior.fromJson(latestConfigJson);
+    updatedCameraBehavior.activeCameraType = AutomotiveCameraBehaviorActiveCameraType.tracking;
+
+    final automotiveWasActive = activeCameraBehavior == automotiveCameraBehavior;
+    automotiveCameraBehavior = updatedCameraBehavior;
+    _lastCameraConfigJson = latestConfigJson;
+    _lastScreenOrientation = screenOrientation;
+
+    if (automotiveWasActive) {
+      activeCameraBehavior = automotiveCameraBehavior;
+      visualNavigator.cameraBehavior = activeCameraBehavior;
+    }
   }
 
   bool isAutomotiveCameraSelected() {
@@ -74,12 +122,5 @@ class CameraBehaviors {
       return 'AutomotiveCameraBehavior';
     }
     return 'TransitionCameraBehavior';
-  }
-
-  Future<String> _loadAutomotiveCameraConfig() async {
-    final raw = await rootBundle.loadString(_automotiveConfigAsset);
-    // Validate JSON early so failures are explicit and easier to debug.
-    jsonDecode(raw);
-    return raw;
   }
 }

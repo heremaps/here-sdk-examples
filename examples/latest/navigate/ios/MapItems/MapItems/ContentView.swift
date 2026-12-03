@@ -76,6 +76,8 @@ struct ContentView: View {
             MenuItem(title: "Anchored (2D)", onSelect: onAnchoredButtonClicked),
             MenuItem(title: "Centered (2D)", onSelect: onCenteredButtonClicked),
             MenuItem(title: "Marker with text", onSelect: onMarkerWithTextButtonClicked),
+            MenuItem(title: "Select marker with text", onSelect: onSelectMarkerWithTextButtonClicked),
+            MenuItem(title: "Unselect marker with text", onSelect: onUnselectMarkerWithTextButtonClicked),
             MenuItem(title: "MapMarkerCluster", onSelect: onMapMarkerClusterButtonClicked),
             MenuItem(title: "Flat Marker", onSelect: onFlatMapMarkerButtonClicked),
             MenuItem(title: "2D Texture", onSelect: on2DTextureButtonClicked),
@@ -125,6 +127,14 @@ struct ContentView: View {
     
     private func onMarkerWithTextButtonClicked() {
         mapItemsExample?.onMarkerWithTextButtonClicked()
+    }
+
+    private func onSelectMarkerWithTextButtonClicked() {
+        mapItemsExample?.selectMarkerWithText()
+    }
+
+    private func onUnselectMarkerWithTextButtonClicked() {
+        mapItemsExample?.unselectMarkerWithText()
     }
 
     private func onMapMarkerClusterButtonClicked() {

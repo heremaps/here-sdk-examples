@@ -42,6 +42,7 @@ import com.here.mapitemskotlin.ui.theme.MapItemsTheme
 import com.here.sdk.core.GeoCoordinates
 import com.here.sdk.core.engine.*
 import com.here.sdk.core.errors.InstantiationErrorException
+import com.here.sdk.mapview.MapError
 import com.here.sdk.mapview.MapMeasure
 import com.here.sdk.mapview.MapScheme
 import com.here.sdk.mapview.MapView
@@ -163,6 +164,8 @@ class MainActivity : ComponentActivity() {
         menuItems["Anchored (2D)"] = Runnable { mapItemsExample?.showAnchoredMapMarkers() }
         menuItems["Centered (2D)"] = Runnable { mapItemsExample?.showCenteredMapMarkers() }
         menuItems["Marker with text"] = Runnable { mapItemsExample?.showMapMarkerWithText() }
+        menuItems["Select marker with text"] = Runnable { mapItemsExample?.selectMarkerWithText() }
+        menuItems["Unselect marker with text"] = Runnable { mapItemsExample?.unselectMarkerWithText() }
         menuItems["MapMarkerCluster"] = Runnable { mapItemsExample?.showMapMarkerCluster() }
         menuItems["LocationIndicator (PED)"] = Runnable { mapItemsExample?.showLocationIndicatorPedestrian() }
         menuItems["LocationIndicator (NAV)"] = Runnable { mapItemsExample?.showLocationIndicatorNavigation() }
@@ -233,6 +236,9 @@ class MainActivity : ComponentActivity() {
 
         // Load a scene from the HERE SDK to render the map with a map scheme.
         mapViewNonNull.mapScene.loadScene(MapScheme.NORMAL_DAY) { mapError ->
+            if (mapError == MapError.OPERATION_CANCELLED) {
+                return@loadScene
+            }
             if (mapError == null) {
                 mapObjectsExample = MapObjectsExample(this@MainActivity, mapViewNonNull)
                 mapItemsExample = MapItemsExample(this@MainActivity, mapViewNonNull)

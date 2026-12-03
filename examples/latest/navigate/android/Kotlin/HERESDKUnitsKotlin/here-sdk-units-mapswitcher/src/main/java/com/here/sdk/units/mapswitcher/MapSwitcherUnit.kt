@@ -23,6 +23,7 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.here.sdk.mapview.MapError
 import com.here.sdk.mapview.MapView
 
 class MapSwitcherUnit {
@@ -60,6 +61,9 @@ class MapSwitcherUnit {
 
     fun loadMapScheme(mapScheme: MapSchemeOption) {
         mapView?.mapScene?.loadScene(mapScheme.scheme) { mapError ->
+            if (mapError == MapError.OPERATION_CANCELLED) {
+                return@loadScene
+            }
             if (mapError == null) {
                 Log.d(
                     "MapSwitcher",

@@ -24,7 +24,7 @@ import 'package:flutter/services.dart';
 import 'package:here_sdk/core.engine.dart';
 import 'package:here_sdk/core.errors.dart';
 import 'package:here_sdk/mapview.dart';
-import 'package:here_sdk/core.dart';
+import 'package:here_sdk/core.dart' hide Orientation;
 import 'package:permission_handler/permission_handler.dart';
 
 import 'VisualLaneGuidanceExample.dart';
@@ -65,6 +65,7 @@ class _VisualLaneGuidanceAppState extends State<VisualLaneGuidanceApp> {
   HereMapController? _mapController;
   late final AppLifecycleListener _appLifecycleListener;
   bool _isHereSdkDisposed = false;
+  Orientation? _lastOrientation;
   MapScheme _currentMapScheme = MapScheme.clusterDay;
   _MenuAction _selectedMenuAction = _MenuAction.menu;
   _SettingsAction _selectedSettingsAction = _SettingsAction.settings;
@@ -81,6 +82,18 @@ class _VisualLaneGuidanceAppState extends State<VisualLaneGuidanceApp> {
           // See more details: https://github.com/flutter/flutter/issues/40940
           {print('AppLifecycleListener detached.'), _disposeHERESDK()},
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    final Orientation currentOrientation = MediaQuery.orientationOf(context);
+    if (_lastOrientation != currentOrientation) {
+      _lastOrientation = currentOrientation;
+      _example?.onScreenOrientationChanged(currentOrientation == Orientation.landscape);
+      _updateStatus();
+    }
   }
 
   @override
@@ -266,6 +279,9 @@ class _VisualLaneGuidanceAppState extends State<VisualLaneGuidanceApp> {
 
     // Load a scene from the HERE SDK to render the map with a map scheme and selected map features.
     controller.mapScene.loadSceneForMapScheme(_currentMapScheme, (MapError? error) async {
+      if (error == MapError.operationCancelled) {
+        return;
+      }
       if (error != null) {
         _showDialog('Map load error', error.toString());
         return;
@@ -279,8 +295,10 @@ class _VisualLaneGuidanceAppState extends State<VisualLaneGuidanceApp> {
           mapMeasureZoom,
         );
 
-        _example = VisualLaneGuidanceExample(controller, _showDialog);
-        await _example!.initialize();
+        final example = VisualLaneGuidanceExample(controller, _showDialog);
+        await example.initialize();
+        example.onScreenOrientationChanged(MediaQuery.orientationOf(context) == Orientation.landscape);
+        _example = example;
       }
 
       _updateStatus();

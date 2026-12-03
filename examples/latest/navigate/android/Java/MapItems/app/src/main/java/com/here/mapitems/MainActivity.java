@@ -104,6 +104,8 @@ public class MainActivity extends AppCompatActivity {
         menuItems.put("Anchored (2D)", () -> mapItemsExample.showAnchoredMapMarkers());
         menuItems.put("Centered (2D)", () -> mapItemsExample.showCenteredMapMarkers());
         menuItems.put("Marker with text", () -> mapItemsExample.showMapMarkerWithText());
+        menuItems.put("Select marker with text", () -> mapItemsExample.selectMarkerWithText());
+        menuItems.put("Unselect marker with text", () -> mapItemsExample.unselectMarkerWithText());
         menuItems.put("MapMarkerCluster", () -> mapItemsExample.showMapMarkerCluster());
         menuItems.put("Location (PED)", () -> mapItemsExample.showLocationIndicatorPedestrian());
         menuItems.put("Location (NAV)", () -> mapItemsExample.showLocationIndicatorNavigation());
@@ -169,6 +171,9 @@ public class MainActivity extends AppCompatActivity {
         mapView.getMapScene().loadScene(MapScheme.NORMAL_DAY, new MapScene.LoadSceneCallback() {
             @Override
             public void onLoadScene(@Nullable MapError mapError) {
+                if (mapError == MapError.OPERATION_CANCELLED) {
+                    return;
+                }
                 if (mapError == null) {
                     mapObjectsExample = new MapObjectsExample(MainActivity.this, mapView);
                     mapItemsExample = new MapItemsExample(MainActivity.this, mapView);

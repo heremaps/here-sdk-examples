@@ -51,6 +51,8 @@ class VisualLaneGuidanceExample {
   RouteSelection _selectedRoute = RouteSelection.none;
   MapPolyline? _routeMapPolyline;
   final List<MapMarker> _mapMarkers = [];
+  CameraBehaviorConfiguratorScreenOrientation _screenOrientation =
+      CameraBehaviorConfiguratorScreenOrientation.portrait;
 
   static final List<GeoCoordinates> _chicagoRoute = [
     GeoCoordinates(41.8756, -87.6622),
@@ -85,7 +87,17 @@ class VisualLaneGuidanceExample {
 
   void useTransitionCameraBehavior() => cameraBehaviors.useTransitionCameraBehavior();
 
-  void useAutomotiveCameraBehavior() => cameraBehaviors.useAutomotiveCameraBehavior();
+  void useAutomotiveCameraBehavior() {
+    cameraBehaviors.onLiveCameraConfigUpdate(_screenOrientation);
+    cameraBehaviors.useAutomotiveCameraBehavior();
+  }
+
+  void onScreenOrientationChanged(bool isLandscape) {
+    _screenOrientation = isLandscape
+        ? CameraBehaviorConfiguratorScreenOrientation.landscape
+        : CameraBehaviorConfiguratorScreenOrientation.portrait;
+    cameraBehaviors.onLiveCameraConfigUpdate(_screenOrientation);
+  }
 
   // Calculates the Chicago route.
   void calculateChicagoRoute() {
@@ -204,8 +216,11 @@ class VisualLaneGuidanceExample {
       rethrow;
     }
 
-    // Feed location updates into VisualNavigator to progress guidance on the route.
-    _locationSimulator!.listener = _visualNavigator;
+    // Feed location updates into VisualNavigator and re-check live camera config.
+    _locationSimulator!.listener = LocationListener((Location location) {
+      _visualNavigator.onLocationUpdated(location);
+      cameraBehaviors.onLiveCameraConfigUpdate(_screenOrientation);
+    });
     _locationSimulator!.start();
   }
 
@@ -288,4 +303,5 @@ class VisualLaneGuidanceExample {
   void _useCurrentCameraBehavior() {
     _visualNavigator.cameraBehavior = cameraBehaviors.activeCameraBehavior;
   }
+
 }

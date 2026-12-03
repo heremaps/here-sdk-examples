@@ -35,6 +35,7 @@ import com.here.sdk.core.engine.LogControl;
 import com.here.sdk.core.engine.SDKNativeEngine;
 import com.here.sdk.core.engine.SDKOptions;
 import com.here.sdk.core.errors.InstantiationErrorException;
+import com.here.sdk.mapview.MapError;
 import com.here.sdk.mapview.MapScheme;
 import com.here.sdk.mapview.MapView;
 import com.here.sdk.units.core.utils.EnvironmentLogger;
@@ -124,6 +125,9 @@ public class MainActivity extends AppCompatActivity {
 
     private void loadMapScene() {
         mapView.getMapScene().loadScene(MapScheme.NORMAL_DAY, mapError -> {
+            if (mapError == MapError.OPERATION_CANCELLED) {
+                return;
+            }
             if (mapError == null) {
                 handleUIUpdates();
                 truckGuidanceExample = new TruckGuidanceExample(MainActivity.this, mapView);

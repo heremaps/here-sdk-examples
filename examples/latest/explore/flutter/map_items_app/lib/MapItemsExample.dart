@@ -32,10 +32,12 @@ typedef ShowDialogFunction = void Function(String title, String message);
 class MapItemsExample {
   final HereMapController _hereMapController;
   List<MapMarker> _mapMarkerList = [];
+  MapMarker? _textMapMarker;
   List<MapMarkerCluster> _mapMarkerClusterList = [];
   List<MapMarker3D> _mapMarker3DList = [];
   List<LocationIndicator> _locationIndicatorList = [];
   MapImage? _poiMapImage;
+  MapImage? _selectedPoiMapImage;
   MapImage? _photoMapImage;
   MapImage? _circleMapImage;
   MapImage? _blueSquareMapImage;
@@ -93,10 +95,17 @@ class MapItemsExample {
   }
 
   Future<void> showMapMarkerWithText() async {
+    if (_textMapMarker != null) {
+      return;
+    }
     // Reuse existing MapImage for new map markers.
     if (_poiMapImage == null) {
       Uint8List imagePixelData = await _loadFileAsUint8List('assets/poi.png');
       _poiMapImage = MapImage.withPixelDataAndImageFormat(imagePixelData, ImageFormat.png);
+    }
+    if (_selectedPoiMapImage == null) {
+      Uint8List imagePixelData = await _loadFileAsUint8List('assets/poi_selected.png');
+      _selectedPoiMapImage = MapImage.withPixelDataAndImageFormat(imagePixelData, ImageFormat.png);
     }
 
     // By default, the anchor point is set to 0.5, 0.5 (= centered).
@@ -142,7 +151,28 @@ class MapItemsExample {
     mapMarker.metadata = metadata;
 
     _hereMapController.mapScene.addMapMarker(mapMarker);
+    _textMapMarker = mapMarker;
     _mapMarkerList.add(mapMarker);
+  }
+
+  void selectMarkerWithText() {
+    final marker = _textMapMarker;
+    if (marker == null) {
+      _showDialog("SelectMarkerWithText", "Please add a map marker with text first.");
+      return;
+    }
+    // After creation of a map marker, you can change its image on-the-fly.
+    // For example, this can be useful to visually indicate that a map marker was selected.
+    marker.image = _selectedPoiMapImage!;
+  }
+
+  void unselectMarkerWithText() {
+    final marker = _textMapMarker;
+    if (marker == null) {
+      _showDialog("UnselectMarkerWithText", "Please add a map marker with text first.");
+      return;
+    }
+    marker.image = _poiMapImage!;
   }
 
   void showCenteredMapMarkers() {
@@ -259,6 +289,8 @@ class MapItemsExample {
   void clearMap() {
     _hereMapController.mapScene.removeMapMarkers(_mapMarkerList);
     _mapMarkerList.clear();
+
+    _textMapMarker = null;
 
     for (var mapMarker3D in _mapMarker3DList) {
       _hereMapController.mapScene.removeMapMarker3d(mapMarker3D);
