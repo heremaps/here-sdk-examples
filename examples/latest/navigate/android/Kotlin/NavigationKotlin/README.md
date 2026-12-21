@@ -16,7 +16,7 @@ Features demonstrated:
 - **Map-matched location**: The `NavigableLocationListener` provides map-matched coordinates, wrong-way driving detection, and current speed information.
 - **Map data prefetching**: Uses `RoutePrefetcher` (corridor-based) and `PolygonPrefetcher` (area-based) to download map data into the cache in advance for a smoother offline experience.
 - **Dynamic routing**: Periodically searches for better traffic-optimized routes during guidance using the `DynamicRoutingEngine`. Configurable poll intervals and time-difference thresholds control how often alternatives are checked.
-- **Live traffic updates**: Calls `calculateTrafficOnRoute` periodically to update traffic information displayed on the route polyline.
+- **Traffic updates**: Displays real-time map traffic on the route and periodically updates traffic information for the ETA.
 - **Electronic Horizon**: Retrieves road-ahead information based on the most probable paths. Note that ADASIS is not natively supported by the HERE SDK; this example shows how to use the Electronic Horizon features without conversion to the ADASIS data format.
 - **Lane recommendation**: Optionally includes lane recommendation in maneuver notifications for supported roads.
 - **Camera tracking toggle**: Allows the user to enable/disable camera tracking during guidance.

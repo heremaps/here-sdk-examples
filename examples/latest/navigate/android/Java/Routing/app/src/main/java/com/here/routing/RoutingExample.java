@@ -51,11 +51,11 @@ import com.here.sdk.mapview.MapMeasureDependentRenderSize;
 import com.here.sdk.mapview.MapPolyline;
 import com.here.sdk.mapview.MapView;
 import com.here.sdk.mapview.RenderSize;
-import com.here.sdk.routing.CalculateRouteCallback;
 import com.here.sdk.routing.CalculateTrafficOnRouteCallback;
 import com.here.sdk.routing.DynamicSpeedInfo;
 import com.here.sdk.routing.Maneuver;
 import com.here.sdk.routing.ManeuverAction;
+import com.here.sdk.routing.Notice;
 import com.here.sdk.routing.PaymentMethod;
 import com.here.sdk.routing.Route;
 import com.here.sdk.routing.RoutePlace;
@@ -63,6 +63,7 @@ import com.here.sdk.routing.RouteRailwayCrossing;
 import com.here.sdk.routing.RoutingEngine;
 import com.here.sdk.routing.RoutingError;
 import com.here.sdk.routing.RoutingOptions;
+import com.here.sdk.routing.RoutingResponseError;
 import com.here.sdk.routing.Section;
 import com.here.sdk.routing.SectionNotice;
 import com.here.sdk.routing.Span;
@@ -143,23 +144,34 @@ public class RoutingExample {
         currentRouteCalculationTask = routingEngine.calculateRoute(
                 waypoints,
                 getRoutingOptions(),
-                new CalculateRouteCallback() {
-                    @Override
-                    public void onRouteCalculated(@Nullable RoutingError routingError, @Nullable List<Route> routes) {
-                        if (routingError == null) {
-                            currentRoute = routes.get(0);
-                            showRouteDetails(currentRoute);
-                            showRouteOnMap(currentRoute);
-                            logRouteRailwayCrossingDetails(currentRoute);
-                            logRouteSectionDetails(currentRoute);
-                            logRouteViolations(currentRoute);
-                            logTollDetails(currentRoute);
-                            animateToRoute(currentRoute);
-                            showWaypointsOnMap(waypoints);
-                        } else {
-                            showDialog("Error while calculating a route:", routingError.toString());
-                        }
+                result -> {
+                    for (Notice notice : result.notices) {
+                        Log.d(TAG, "Routing notice: " + notice.code + ", severity: " + notice.severity);
                     }
+                    if (result.error != null) {
+                        RoutingResponseError responseError = result.error.responseError;
+                        if (responseError != null) {
+                            Log.e(TAG, "Routing response error: " + responseError.code
+                                    + ", action: " + responseError.action
+                                    + ", correlation ID: " + responseError.correlationId);
+                        }
+                        showDialog("Error while calculating a route:", result.error.routingError.toString());
+                        return;
+                    }
+                    if (result.routes.isEmpty()) {
+                        showDialog("Error while calculating a route:", "No routes returned.");
+                        return;
+                    }
+
+                    currentRoute = result.routes.get(0);
+                    showRouteDetails(currentRoute);
+                    showRouteOnMap(currentRoute);
+                    logRouteRailwayCrossingDetails(currentRoute);
+                    logRouteSectionDetails(currentRoute);
+                    logRouteViolations(currentRoute);
+                    logTollDetails(currentRoute);
+                    animateToRoute(currentRoute);
+                    showWaypointsOnMap(waypoints);
                 });
     }
 

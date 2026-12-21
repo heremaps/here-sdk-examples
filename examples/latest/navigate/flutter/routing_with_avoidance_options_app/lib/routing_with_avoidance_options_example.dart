@@ -17,6 +17,8 @@
  * License-Filename: LICENSE
  */
 
+import 'dart:isolate';
+
 import 'package:flutter/material.dart';
 import 'package:here_sdk/animation.dart' as here;
 import 'package:here_sdk/core.dart';
@@ -53,13 +55,13 @@ class RoutingWithAvoidanceOptionsExample {
   GeoCoordinates startGeoCoordinates = GeoCoordinates(52.49047222554655, 13.296884483959285);
   GeoCoordinates destinationGeoCoordinates = GeoCoordinates(52.51384077118386, 13.255752692114996);
 
-  late final SegmentDataLoader _segmentDataLoader;
   late final MapMatcher _mapMatcher;
   late final SDKNativeEngine _sdkNativeEngine;
   final String _metadataSegmentIdKey = 'segmentId';
   final String _metadataTilePartitionIdKey = 'tilePartitionId';
   final Map<String, SegmentReference> segmentAvoidanceList = {};
   bool segmentsAvoidanceViolated = false;
+  int _segmentDataGeneration = 0;
   bool _useRenderingLayers = true;
 
   RoutingWithAvoidanceOptionsExample(ShowDialogFunction showDialogCallback, HereMapController hereMapController)
@@ -69,22 +71,13 @@ class RoutingWithAvoidanceOptionsExample {
     MapMeasure mapMeasureZoom = MapMeasure(MapMeasureKind.distanceInMeters, distanceToEarthInMeters);
     _hereMapController.camera.lookAtPointWithMeasure(GeoCoordinates(52.520798, 13.409408), mapMeasureZoom);
 
-    _startMapMarker = _addMapMarker(_startGeoCoordinates, "assets/poi_start.png");
-    _destinationMapMarker = _addMapMarker(_destinationGeoCoordinates, "assets/poi_destination.png");
+    _startMapMarker = _addMapMarker(_startGeoCoordinates, "assets/poi_start.png", 1);
+    _destinationMapMarker = _addMapMarker(_destinationGeoCoordinates, "assets/poi_destination.png", 1);
 
     try {
       _routingEngine = RoutingEngine();
     } on InstantiationException {
       throw ("Initialization of RoutingEngine failed.");
-    }
-
-    try {
-      // With the SegmentDataLoader, information can be retrieved from cached or installed offline map data,
-      // for example on road attributes. This feature can be used independent from a route.
-      // It is recommended to not rely on the cache alone. For simplicity, this is left out for this example.
-      _segmentDataLoader = SegmentDataLoader();
-    } on InstantiationException catch (e) {
-      throw Exception('SegmentDataLoader initialization failed: ${e.toString()}');
     }
 
     try {
@@ -191,28 +184,23 @@ class RoutingWithAvoidanceOptionsExample {
     });
   }
 
-  // Fetch information from the map around the given GeoCoordinates and load segment data synchronously..
-  void fetchOCMSegmentIDsAndLoadData(GeoCoordinates geoCoordinates) {
-    List<OCMSegmentId> segmentIds;
-
+  // Fetch information from the map around the given GeoCoordinates and load segment data synchronously.
+  Future<void> fetchOCMSegmentIDsAndLoadData(GeoCoordinates geoCoordinates) async {
+    final generation = _segmentDataGeneration;
     _showDialog("SegmentData",
         "Loading attributes of a map segment. Check logs for details.");
 
     try {
-      // The smaller the radius, the more precisely a user can select a road on the map.
-      // With a broader area around the origin multiple segments can be vizualized at once.
-      const double radiusInMeters = 5.0;
-
-      segmentIds = _segmentDataLoader.getSegmentsAroundCoordinates(
-        geoCoordinates,
-        radiusInMeters,
-      );
-
-      for (OCMSegmentId ocmSegmentId in segmentIds) {
-        _loadSegmentData(ocmSegmentId);
+      // Run SegmentDataLoader calls in a background isolate because it loads map data synchronously and may block the main isolate.
+      final results = await _runSegmentLoad(geoCoordinates, null);
+      if (generation != _segmentDataGeneration) {
+        return;
+      }
+      for (final result in results) {
+        _showSegmentData(result.$1, result.$2);
       }
     } catch (e) {
-      throw Exception('SegmentDataLoader failed: ${e.toString()}');
+      debugPrint('Load segment data failed: ${e.toString()}');
     }
   }
 
@@ -238,7 +226,7 @@ class RoutingWithAvoidanceOptionsExample {
       _showDialog("MapMatcher", "Map-matched location is highlighted with red dot on the map. Check logs for more information on matched location.");
 
       // Show the map-matched location on the map.
-      final mapMatcherMapMarker = _addMapMarker(mapMatchedLocation.coordinates, "assets/map_matched_location_dot.png");
+      final mapMatcherMapMarker = _addMapMarker(mapMatchedLocation.coordinates, "assets/map_matched_location_dot.png", 0);
       _mapMatchedMarkers.add(mapMatcherMapMarker);
 
       // Fetch IDs from mapMatchedLocation and convert them into OCMSegmentID required by loadSegmentData method.
@@ -246,41 +234,34 @@ class RoutingWithAvoidanceOptionsExample {
       mapMatchedSegmentId.localId = mapMatchedLocation.segmentReference.localId!;
       mapMatchedSegmentId.tilePartitionId = mapMatchedLocation.segmentReference.tilePartitionId;
 
-      _loadSegmentData(mapMatchedSegmentId);
+      _loadMatchedSegmentData(mapMatchedSegmentId);
     } else {
       debugPrint(
           "Location could not be map-matched. Check if the picked location is within 50-meter radius of a road.");
     }
   }
 
-  void _loadSegmentData(OCMSegmentId ocmSegmentId) {
-    SegmentData segmentData;
-
-    // The necessary SegmentDataLoaderOptions need to be turned on to retrieve the desired information.
-    final segmentDataLoaderOptions =
-        SegmentDataLoaderOptions()
-          ..loadBaseSpeeds = true
-          ..loadRoadAttributes = true
-          ..loadFunctionalRoadClass = true
-          ..loadPolyline = true;
-
+  Future<void> _loadMatchedSegmentData(OCMSegmentId ocmSegmentId) async {
+    final generation = _segmentDataGeneration;
     try {
-      segmentData = _segmentDataLoader.loadData(
-        ocmSegmentId,
-        segmentDataLoaderOptions,
-      );
-    } on MapDataLoaderExceptionException catch (e) {
-      throw Exception('SegmentDataLoader.loadData failed: ${e.toString()}');
+      // Run SegmentDataLoader calls in a background isolate because it loads map data synchronously and may block the main isolate.
+      final results = await _runSegmentLoad(null, ocmSegmentId);
+      if (generation != _segmentDataGeneration) {
+        return;
+      }
+      for (final result in results) {
+        _showSegmentData(result.$1, result.$2);
+      }
+    } catch (e) {
+      debugPrint('Load matched segment data failed: ${e.toString()}');
     }
+  }
 
-    final segmentSpanDataList = segmentData.spans;
-    final segmentReference = segmentData.segmentReference;
-
+  void _showSegmentData(SegmentReference segmentReference, GeoPolyline? segmentGeoPolyline) {
     final metadata = Metadata();
     metadata.setString(_metadataSegmentIdKey, segmentReference.segmentId);
     metadata.setDouble(_metadataTilePartitionIdKey, segmentReference.tilePartitionId.toDouble());
 
-    final segmentGeoPolyline = segmentData.polyline;
     if (segmentGeoPolyline == null) {
       debugPrint('Segment polyline is null for segment ${segmentReference.segmentId}.');
       return;
@@ -299,20 +280,6 @@ class RoutingWithAvoidanceOptionsExample {
     _hereMapController.mapScene.addMapPolyline(segmentPolyline);
     _segmentPolylines.add(segmentPolyline);
     segmentAvoidanceList[segmentReference.segmentId] = segmentReference;
-
-    for (SegmentSpanData span in segmentSpanDataList) {
-      _logSegmentDataDetails(span, segmentReference.segmentId);
-    }
-  }
-
-  void _logSegmentDataDetails(SegmentSpanData span, String segmentID) {
-    debugPrint("Segment data for span belonging to OCM segment with ID: $segmentID");
-    debugPrint("Private roads: ${span.physicalAttributes?.isPrivate}");
-    debugPrint("Dirt roads: ${span.physicalAttributes?.isDirtRoad}");
-    debugPrint("Bridge: ${span.physicalAttributes?.isBridge}");
-    debugPrint("Tollway: ${span.roadUsages?.isTollway}");
-    debugPrint(
-        "Average expected speed: ${span.positiveDirectionBaseSpeedInMetersPerSecond}");
   }
 
   Future<void> addRoute() async {
@@ -384,6 +351,7 @@ class RoutingWithAvoidanceOptionsExample {
   }
 
   void clearMap() {
+    _segmentDataGeneration++;
     _clearRoute();
     _clearSegmentPolylines();
     _clearMapMatchedMarkers();
@@ -496,11 +464,60 @@ class RoutingWithAvoidanceOptionsExample {
     return currentlySelectedSegmentReference;
   }
 
-  MapMarker _addMapMarker(GeoCoordinates geoCoordinates, String assetPath) {
+  MapMarker _addMapMarker(GeoCoordinates geoCoordinates, String assetPath, int drawOrder) {
     final mapImage = MapImage.withFilePathAndWidthAndHeight(assetPath, 100, 100); // adjust size as needed
     final anchor2D = Anchor2D.withHorizontalAndVertical(0.5, 1.0);
     final mapMarker = MapMarker.withAnchor(geoCoordinates, mapImage, anchor2D);
+    mapMarker.drawOrder = drawOrder;
     _hereMapController.mapScene.addMapMarker(mapMarker);
     return mapMarker;
   }
+}
+
+Future<List<(SegmentReference, GeoPolyline?)>> _runSegmentLoad(GeoCoordinates? geoCoordinates, OCMSegmentId? ocmSegmentId) {
+  return Isolate.run(() => _loadSegmentsData(geoCoordinates, ocmSegmentId));
+}
+
+// SegmentDataLoader is not thread-safe, a new instance is created for each call inside a spawned isolate.
+List<(SegmentReference, GeoPolyline?)> _loadSegmentsData(GeoCoordinates? geoCoordinates, OCMSegmentId? ocmSegmentId) {
+  SdkContext.init(IsolateOrigin.spawned);
+
+  // With the SegmentDataLoader, information can be retrieved from cached or installed offline map data,
+  // for example on road attributes. This feature can be used independent from a route.
+  // It is recommended to not rely on the cache alone. For simplicity, this is left out for this example.
+  final segmentDataLoader = SegmentDataLoader();
+
+  List<OCMSegmentId> segmentIds;
+  if (geoCoordinates != null) {
+    // The smaller the radius, the more precisely a user can select a road on the map.
+    // With a broader area around the origin multiple segments can be vizualized at once.
+    const double radiusInMeters = 5.0;
+    segmentIds = segmentDataLoader.getSegmentsAroundCoordinates(geoCoordinates, radiusInMeters);
+  } else {
+    segmentIds = [ocmSegmentId!];
+  }
+
+  // The necessary SegmentDataLoaderOptions need to be turned on to retrieve the desired information.
+  final segmentDataLoaderOptions =
+      SegmentDataLoaderOptions()
+        ..loadBaseSpeeds = true
+        ..loadRoadAttributes = true
+        ..loadFunctionalRoadClass = true
+        ..loadPolyline = true;
+
+  final results = <(SegmentReference, GeoPolyline?)>[];
+  for (final id in segmentIds) {
+    final segmentData = segmentDataLoader.loadData(id, segmentDataLoaderOptions);
+    final segmentReference = segmentData.segmentReference;
+    for (SegmentSpanData span in segmentData.spans) {
+      debugPrint("Segment data for span belonging to OCM segment with ID: ${segmentReference.segmentId}");
+      debugPrint("Private roads: ${span.physicalAttributes?.isPrivate}");
+      debugPrint("Dirt roads: ${span.physicalAttributes?.isDirtRoad}");
+      debugPrint("Bridge: ${span.physicalAttributes?.isBridge}");
+      debugPrint("Tollway: ${span.roadUsages?.isTollway}");
+      debugPrint("Average expected speed: ${span.positiveDirectionBaseSpeedInMetersPerSecond}");
+    }
+    results.add((segmentReference, segmentData.polyline));
+  }
+  return results;
 }

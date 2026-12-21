@@ -37,7 +37,8 @@ class RoutingWithAvoidanceOptionsExample : LongPressDelegate, TapDelegate {
     private var destinationMapMarker: MapMarker?
     
     private var currentlySelectedSegmentReference: SegmentReference?
-    private let segmentDataLoader: SegmentDataLoader
+    private let segmentDataQueue = DispatchQueue(label: "SegmentDataLoader")
+    private var segmentDataGeneration = 0
     
     private let metadataSegmentIdKey = "segmentId"
     private let metadataTilePartitionIdKey = "tilePartitionId"
@@ -75,14 +76,6 @@ class RoutingWithAvoidanceOptionsExample : LongPressDelegate, TapDelegate {
         
         self.sdkNativeEngine = sdkNativeEngineInstance
 
-        do {
-            // With the segment data loader information can be retrieved from cached or installed offline map data, for example on road attributes.
-            // This feature can be used independent from a route. It is recommended to not rely on the cache alone. For simplicity, this is left out for this example.
-            try segmentDataLoader = SegmentDataLoader()
-        } catch let InstantiationError {
-            fatalError("Initialization failed. Cause: \(InstantiationError)")
-        }
-        
         do {
             try mapMatcher = MapMatcher(sdkEngine: sdkNativeEngineInstance, useRenderingLayers: useRenderingLayers)
         } catch let InstantiationError {
@@ -179,16 +172,29 @@ class RoutingWithAvoidanceOptionsExample : LongPressDelegate, TapDelegate {
 
     // Fetch information from the map around the given GeoCoordinates and load segment data synchronously.
     func fetchOCMSegmentIDs(startGeoCoordinates : GeoCoordinates) {
-        let radiusInMeters = 5.0
-        
-        do {
-            let segmentIds = try segmentDataLoader.getSegmentsAroundCoordinates(startGeoCoordinates, radiusInMeters: radiusInMeters)
-            
-            for segmentId in segmentIds {
-                loadSegmentData(ocmSegmentId: segmentId)
+        let generation = segmentDataGeneration
+        // Run SegmentDataLoader calls on a background thread because it loads map data synchronously and may block the main thread.
+        segmentDataQueue.async { [weak self] in
+            guard let self = self else { return }
+            let radiusInMeters = 5.0
+
+            do {
+                // With the segment data loader information can be retrieved from cached or installed offline map data, for example on road attributes.
+                // This feature can be used independent from a route. It is recommended to not rely on the cache alone. For simplicity, this is left out for this example.
+                // Create a loader per task because a serial queue may use different threads for different tasks.
+                let segmentDataLoader = try SegmentDataLoader()
+                let segmentIds = try segmentDataLoader.getSegmentsAroundCoordinates(startGeoCoordinates, radiusInMeters: radiusInMeters)
+
+                for segmentId in segmentIds {
+                    let segmentData = try self.loadSegmentData(ocmSegmentId: segmentId, segmentDataLoader: segmentDataLoader)
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self = self, generation == self.segmentDataGeneration else { return }
+                        self.showSegmentData(segmentData)
+                    }
+                }
+            } catch {
+                print("SegmentDataLoader failed to fetch segment data: \(error)")
             }
-        } catch let MapDataLoaderError {
-            print("SegmentDataLoader.loadData failed: \(MapDataLoaderError)")
         }
     }
     
@@ -226,13 +232,31 @@ class RoutingWithAvoidanceOptionsExample : LongPressDelegate, TapDelegate {
             // Fetch IDs from mapMatchedLocation and convert them into OCMSegmentID required by loadSegmentData method.
             let mapMatchedSegmentId: OCMSegmentId = OCMSegmentId(tilePartitionId: Int32(matchedLocation.segmentReference.tilePartitionId), localId: Int32(matchedLocation.segmentReference.localId!))
             
-            loadSegmentData(ocmSegmentId: mapMatchedSegmentId)
+            loadMatchedSegmentData(ocmSegmentId: mapMatchedSegmentId)
         } else {
             print("Location could not be map-matched. Check if the picked location is within 50-meter radius of a road.")
         }
     }
     
-    private func loadSegmentData(ocmSegmentId: OCMSegmentId) {
+    private func loadMatchedSegmentData(ocmSegmentId: OCMSegmentId) {
+        let generation = segmentDataGeneration
+        // Run SegmentDataLoader calls on a background thread because it loads map data synchronously and may block the main thread.
+        segmentDataQueue.async { [weak self] in
+            guard let self = self else { return }
+            do {
+                let segmentDataLoader = try SegmentDataLoader()
+                let segmentData = try self.loadSegmentData(ocmSegmentId: ocmSegmentId, segmentDataLoader: segmentDataLoader)
+                DispatchQueue.main.async { [weak self] in
+                    guard let self = self, generation == self.segmentDataGeneration else { return }
+                    self.showSegmentData(segmentData)
+                }
+            } catch {
+                print("Error loading segment data: \(error)")
+            }
+        }
+    }
+
+    private func loadSegmentData(ocmSegmentId: OCMSegmentId, segmentDataLoader: SegmentDataLoader) throws -> SegmentData {
         // The necessary SegmentDataLoaderOptions need to be turned on in order to find the requested information.
         // It is recommended to turn on only the fields that you are interested in.
         var segmentDataLoaderOptions = SegmentDataLoaderOptions()
@@ -240,36 +264,34 @@ class RoutingWithAvoidanceOptionsExample : LongPressDelegate, TapDelegate {
         segmentDataLoaderOptions.loadRoadAttributes = true
         segmentDataLoaderOptions.loadPolyline = true
         
-        do {
-            let segmentData = try segmentDataLoader.loadData(segment: ocmSegmentId, options: segmentDataLoaderOptions)
-            
-            let segmentSpanDataList = segmentData.spans
-            let segmentReference = segmentData.segmentReference
-            
-            let metadata = Metadata()
-            metadata.setString(key: metadataSegmentIdKey, value: segmentReference.segmentId)
-            metadata.setInteger(key: metadataTilePartitionIdKey, value: Int32(segmentReference.tilePartitionId))
+        return try segmentDataLoader.loadData(segment: ocmSegmentId, options: segmentDataLoaderOptions)
+    }
 
-            guard let segmentGeoPolyline = segmentData.polyline else {
-                print("Skipping segment polyline: segment geometry is nil.")
-                return
-            }
-            
-            if let segmentPolyline = createMapPolyline(
-                color: UIColor(red: 1.0, green: 0.0, blue: 0.0, alpha: 1.0),
-                geoPolyline: segmentGeoPolyline
-            ) {
-                segmentPolyline.metadata = metadata
-                mapView.mapScene.addMapPolyline(segmentPolyline)
-                segmentPolylines.append(segmentPolyline)
-                segmentAvoidanceList[segmentReference.segmentId] = segmentReference
-            }
-            
-            for span in segmentSpanDataList {
-                logSegmentDataDetails(span: span, segmentID: segmentReference.segmentId)
-            }
-        } catch let MapDataLoaderError {
-            print("Error loading segment data: \(MapDataLoaderError)")
+    private func showSegmentData(_ segmentData: SegmentData) {
+        let segmentSpanDataList = segmentData.spans
+        let segmentReference = segmentData.segmentReference
+
+        let metadata = Metadata()
+        metadata.setString(key: metadataSegmentIdKey, value: segmentReference.segmentId)
+        metadata.setInteger(key: metadataTilePartitionIdKey, value: Int32(segmentReference.tilePartitionId))
+
+        guard let segmentGeoPolyline = segmentData.polyline else {
+            print("Skipping segment polyline: segment geometry is nil.")
+            return
+        }
+
+        if let segmentPolyline = createMapPolyline(
+            color: UIColor(red: 1.0, green: 0.0, blue: 0.0, alpha: 1.0),
+            geoPolyline: segmentGeoPolyline
+        ) {
+            segmentPolyline.metadata = metadata
+            mapView.mapScene.addMapPolyline(segmentPolyline)
+            segmentPolylines.append(segmentPolyline)
+            segmentAvoidanceList[segmentReference.segmentId] = segmentReference
+        }
+
+        for span in segmentSpanDataList {
+            logSegmentDataDetails(span: span, segmentID: segmentReference.segmentId)
         }
     }
     
@@ -452,6 +474,7 @@ class RoutingWithAvoidanceOptionsExample : LongPressDelegate, TapDelegate {
     }
     
     func clearMap() {
+        segmentDataGeneration += 1
         clearRoute()
         clearSegmentPolylines()
         clearMapMatchedMarkers()

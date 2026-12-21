@@ -140,19 +140,30 @@ class AppLogic {
       return;
     }
 
-    _routeCalculator.calculateRoute(_startWaypoint!, _destinationWaypoint!, (
-      HERE.RoutingError? routingError,
-      List<HERE.Route>? routeList,
-    ) async {
-      if (routingError == null) {
-        // When error is null, it is guaranteed that the routeList is not empty.
-        HERE.Route _calculatedRoute = routeList!.first;
-        _showRouteOnMap(_calculatedRoute);
-        _showRouteDetails(_calculatedRoute, isSimulated);
-      } else {
-        final error = routingError.toString();
-        _updateMessageState("Error while calculating a route: $error");
+    _routeCalculator.calculateRoute(_startWaypoint!, _destinationWaypoint!, (result) {
+      for (final notice in result.notices) {
+        print("Routing notice: ${notice.code}, severity: ${notice.severity}");
       }
+      final error = result.error;
+      if (error != null) {
+        final responseError = error.responseError;
+        if (responseError != null) {
+          print(
+            "Routing response error: ${responseError.code}, action: ${responseError.action}, "
+            "correlation ID: ${responseError.correlationId}",
+          );
+        }
+        _updateMessageState("Error while calculating a route: ${error.routingError}");
+        return;
+      }
+      if (result.routes.isEmpty) {
+        _updateMessageState("Error while calculating a route: No routes returned.");
+        return;
+      }
+
+      final calculatedRoute = result.routes.first;
+      _showRouteOnMap(calculatedRoute);
+      _showRouteDetails(calculatedRoute, isSimulated);
     });
   }
 

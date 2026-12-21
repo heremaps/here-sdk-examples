@@ -28,6 +28,7 @@ class WarnerEngineExample: WarningDelegate {
 
     private var warnerEngine: WarnerEngine!
     private let speedBumpWarningProvider = SpeedBumpWarningProvider()
+    private let variableSpeedLimitWarningProvider = VariableSpeedLimitWarningProvider()
 
     // Sets up the WarnerEngine obtained from the given VisualNavigator.
     // The WarnerEngine provides a unified approach to handle navigation warnings:
@@ -105,6 +106,16 @@ class WarnerEngineExample: WarningDelegate {
         realisticViewWarningOptions.darkTheme = false
         warningOptions.realisticViewWarningOptions = realisticViewWarningOptions
 
+        // Configure slope warning options.
+        var slopeWarningOptions = SlopeWarningOptions()
+        slopeWarningOptions.minAbsoluteSlopeInDegree = 10.0
+        warningOptions.slopeWarningOptions = slopeWarningOptions
+
+        // Configure curvature warning options.
+        var curvatureWarningOptions = CurvatureWarningOptions()
+        curvatureWarningOptions.minRadiusInMeters = 500.0
+        warningOptions.curvatureWarningOptions = curvatureWarningOptions
+
         // Apply all warning options at once.
         warnerEngine.warningOptions = warningOptions
     }
@@ -124,22 +135,40 @@ class WarnerEngineExample: WarningDelegate {
 
     // Registers custom warning providers with the WarnerEngine before enabling warnings.
     private func registerCustomProvider() {
-        var segmentDataLoaderOptions = SegmentDataLoaderOptions()
+        // Register speed bump warning provider.
+        var speedBumpOptions = SegmentDataLoaderOptions()
         // Load per-segment "special speed situations" so the provider can detect speed bumps.
-        segmentDataLoaderOptions.loadSpecialSpeedSituations = true
+        speedBumpOptions.loadSpecialSpeedSituations = true
         warnerEngine.addCustomWarningProvider(customWarningProvider: speedBumpWarningProvider,
-                                              segmentDataLoaderOptions: segmentDataLoaderOptions)
+                                              segmentDataLoaderOptions: speedBumpOptions)
 
         // Configure notification distances for custom speed bump warnings.
         // These determine how far ahead (in meters) the AHEAD warning fires, based on current speed.
-        var customDistances = warnerEngine.getCustomWarningNotificationDistances(
+        var speedBumpDistances = warnerEngine.getCustomWarningNotificationDistances(
             customWarningType: SpeedBumpWarningProvider.speedBumpWarningID)
-        customDistances.slowSpeedDistanceInMeters = 500
-        customDistances.regularSpeedDistanceInMeters = 750
-        customDistances.fastSpeedDistanceInMeters = 1500
+        speedBumpDistances.slowSpeedDistanceInMeters = 500
+        speedBumpDistances.regularSpeedDistanceInMeters = 750
+        speedBumpDistances.fastSpeedDistanceInMeters = 1500
         warnerEngine.setCustomWarningNotificationDistances(
             customWarningType: SpeedBumpWarningProvider.speedBumpWarningID,
-            warningNotificationDistances: customDistances)
+            warningNotificationDistances: speedBumpDistances)
+
+        // Register variable speed limit warning provider.
+        var variableSpeedLimitOptions = SegmentDataLoaderOptions()
+        // Load variable speed limit attributes for detecting dynamic speed limit changes.
+        variableSpeedLimitOptions.loadVariableSpeedLimit = true
+        warnerEngine.addCustomWarningProvider(customWarningProvider: variableSpeedLimitWarningProvider,
+                                              segmentDataLoaderOptions: variableSpeedLimitOptions)
+
+        // Configure notification distances for variable speed limit warnings.
+        var variableSpeedLimitDistances = warnerEngine.getCustomWarningNotificationDistances(
+            customWarningType: VariableSpeedLimitWarningProvider.variableSpeedLimitWarningID)
+        variableSpeedLimitDistances.slowSpeedDistanceInMeters = 200
+        variableSpeedLimitDistances.regularSpeedDistanceInMeters = 500
+        variableSpeedLimitDistances.fastSpeedDistanceInMeters = 1000
+        warnerEngine.setCustomWarningNotificationDistances(
+            customWarningType: VariableSpeedLimitWarningProvider.variableSpeedLimitWarningID,
+            warningNotificationDistances: variableSpeedLimitDistances)
     }
 
     // Required: setEnabledWarnings() must be called to receive any warnings at all.
@@ -159,6 +188,8 @@ class WarnerEngineExample: WarningDelegate {
             .trafficMerge,
             .tollStop,
             .laneDecrease,
+            .slope,
+            .curvature,
             .custom
         ]
         warnerEngine.setEnabledWarnings(warningTypes: enabledWarnings)
@@ -189,6 +220,10 @@ class WarnerEngineExample: WarningDelegate {
             handleTollStopWarning(warningUpdate, warningsRegistry: warningsRegistry)
         case .trafficMerge:
             handleTrafficMergeWarning(warningUpdate, warningsRegistry: warningsRegistry)
+        case .slope:
+            handleSlopeWarning(warningUpdate, warningsRegistry: warningsRegistry)
+        case .curvature:
+            handleCurvatureWarning(warningUpdate, warningsRegistry: warningsRegistry)
         case .custom:
             handleCustomWarning(warningUpdate, warningsRegistry: warningsRegistry)
         default:
@@ -448,6 +483,48 @@ class WarnerEngineExample: WarningDelegate {
         }
     }
 
+    // Handles slope warnings.
+    // Notifies about steep road slopes (uphill or downhill) ahead on the route.
+    private func handleSlopeWarning(_ warningUpdate: WarningUpdate, warningsRegistry: WarningsRegistry) {
+        guard let slopeWarning = warningsRegistry.getSlopeWarning(warning: warningUpdate.warning) else {
+            print("SlopeWarning: No detailed data available.")
+            return
+        }
+
+        switch warningUpdate.warningStatus {
+        case .ahead:
+            print("SlopeWarning ahead in: \(warningUpdate.distanceTillStartInMeters) meters" +
+                  ", slope angle (degrees): \(slopeWarning.slopeInDegrees)")
+        case .reached:
+            print("SlopeWarning reached, slope angle (degrees): \(slopeWarning.slopeInDegrees)")
+        case .passed:
+            print("SlopeWarning passed.")
+        default:
+            break
+        }
+    }
+
+    // Handles curvature warnings.
+    // Notifies about tight curves ahead on the route with their radius information.
+    private func handleCurvatureWarning(_ warningUpdate: WarningUpdate, warningsRegistry: WarningsRegistry) {
+        guard let curvatureWarning = warningsRegistry.getCurvatureWarning(warning: warningUpdate.warning) else {
+            print("CurvatureWarning: No detailed data available.")
+            return
+        }
+
+        switch warningUpdate.warningStatus {
+        case .ahead:
+            print("CurvatureWarning ahead in: \(warningUpdate.distanceTillStartInMeters) meters" +
+                  ", curve radius (meters): \(curvatureWarning.radiusInMeters)")
+        case .reached:
+            print("CurvatureWarning reached, curve radius (meters): \(curvatureWarning.radiusInMeters)")
+        case .passed:
+            print("CurvatureWarning passed.")
+        default:
+            break
+        }
+    }
+
     // Handles custom warnings delivered by the WarnerEngine.
     // Decode the CustomWarning from the WarningsRegistry and check its customWarningType.
     private func handleCustomWarning(_ warningUpdate: WarningUpdate, warningsRegistry: WarningsRegistry) {
@@ -460,6 +537,12 @@ class WarnerEngineExample: WarningDelegate {
             // The WarnerEngine provides warningStatus (ahead/passed) based on startOffsetInMeters.
             let status = warningUpdate.warningStatus == .ahead ? "ahead" : "passed"
             print("Speed bump \(status). segmentRef=\(segRef)")
+        } else if customWarning.customWarningType == VariableSpeedLimitWarningProvider.variableSpeedLimitWarningID {
+            let segRef = variableSpeedLimitWarningProvider.getSegmentReference(customWarning) ?? "unknown"
+            let distance = variableSpeedLimitWarningProvider.getDistanceInMeters(customWarning) ?? 0.0
+            // The WarnerEngine provides warningStatus (ahead/passed) based on startOffsetInMeters.
+            let status = warningUpdate.warningStatus == .ahead ? "ahead" : "passed"
+            print("Variable speed limit \(status) in: \(distance) meters. segmentRef=\(segRef)")
         } else {
             print("Unsupported custom warning type: \(customWarning.customWarningType)")
         }

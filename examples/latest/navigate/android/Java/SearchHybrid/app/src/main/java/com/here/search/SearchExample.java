@@ -102,11 +102,6 @@ public class SearchExample {
     }
 
     public void onSearchButtonClicked() {
-        if (!isDeviceConnected()) {
-            showOfflineSearchOutOfScopeMessage();
-            return;
-        }
-
         // Search for "Pizza" and show the results on the map.
         searchExample();
 
@@ -115,19 +110,8 @@ public class SearchExample {
     }
 
     public void onGeocodeButtonClicked() {
-        if (!isDeviceConnected()) {
-            showOfflineSearchOutOfScopeMessage();
-            return;
-        }
-
         // Search for the location that belongs to an address and show it on the map.
         geocodeAnAddress();
-    }
-
-    private void showOfflineSearchOutOfScopeMessage() {
-        showDialog(
-                "Offline Mode",
-                "Map storage in this app relies solely on caching, so offline maps are not yet loaded. While offline map support could be implemented, offline search is outside the scope of this app. For implementation details, see the OfflineMaps example app.");
     }
 
     private void searchExample() {
@@ -185,11 +169,10 @@ public class SearchExample {
         @Override
         public void onSearchCompleted(@Nullable SearchError searchError, @Nullable List<Place> list) {
             if (searchError != null) {
-                showDialog("Reverse geocoding", "Error: " + searchError.toString());
+                showSearchError("Reverse geocoding", searchError);
                 return;
             }
 
-            // If error is null, list is guaranteed to be not empty.
             showDialog("Reverse geocoded address:", list.get(0).getAddress().addressText);
         }
     };
@@ -266,18 +249,10 @@ public class SearchExample {
         @Override
         public void onSearchCompleted(@Nullable SearchError searchError, @Nullable List<Place> list) {
             if (searchError != null) {
-                // Note: When using the OfflineSearchEngine, the HERE SDK searches only on cached map data and
-                // search results may not be available for all zoom levels.
-                // Please also note that it may take time until the required map data is loaded.
-                // Subsequently, the cache is filled when a user pans and zooms the map.
-                //
-                // For best results, it is recommended to permanently install offline region data and use the
-                // OfflineSearchEngine for areas where region data has been installed.
-                showDialog("Search", "Error: " + searchError.toString());
+                showSearchError("Search", searchError);
                 return;
             }
 
-            // If error is null, list is guaranteed to be not empty.
             showDialog("Search", "Results: " + list.size());
 
             // Add new marker for each search result on map.
@@ -309,11 +284,10 @@ public class SearchExample {
         @Override
         public void onSuggestCompleted(@Nullable SearchError searchError, @Nullable List<Suggestion> list) {
             if (searchError != null) {
-                Log.d(LOG_TAG, "Autosuggest Error: " + searchError.name());
+                Log.d(LOG_TAG, "Autosuggest: " + getSearchErrorMessage(searchError));
                 return;
             }
 
-            // If error is null, list is guaranteed to be not empty.
             Log.d(LOG_TAG, "Autosuggest results: " + list.size());
 
             for (Suggestion autosuggestResult : list) {
@@ -398,7 +372,7 @@ public class SearchExample {
         @Override
         public void onSearchCompleted(SearchError searchError, List<Place> list) {
             if (searchError != null) {
-                showDialog("Geocoding", "Error: " + searchError.toString());
+                showSearchError("Geocoding", searchError);
                 return;
             }
 
@@ -475,6 +449,23 @@ public class SearchExample {
         // An application may define here a logic to determine whether a device is connected or not.
         // For this example app, the flag is set from UI.
         return isDeviceConnected;
+    }
+
+    private void showSearchError(String title, SearchError searchError) {
+        showDialog(title, getSearchErrorMessage(searchError));
+    }
+
+    private String getSearchErrorMessage(SearchError searchError) {
+        if (searchError == SearchError.NO_RESULTS_FOUND) {
+            return "No results found.";
+        }
+        if (searchError == SearchError.MAP_NOT_READY) {
+            return "Error: " + searchError
+                    + "\n\nOffline map data is incomplete or not ready. "
+                    + "For offline use, this app relies on cached map data. For production use, it is recommended to download regions. "
+                    + "See the OfflineMaps example app for managing offline maps.";
+        }
+        return "Error: " + searchError;
     }
 
     private void showDialog(String title, String message) {

@@ -36,7 +36,7 @@ class RouteCalculator {
   void calculateRoute(
     Waypoint startWaypoint,
     Waypoint destinationWaypoint,
-    CalculateRouteCallback calculateRouteCallback,
+    CalculateRouteResultCallback calculateRouteCallback,
   ) {
     List<Waypoint> waypoints = [startWaypoint, destinationWaypoint];
 
@@ -44,7 +44,7 @@ class RouteCalculator {
     var routingOptions = HERE.RoutingOptions();
     routingOptions.routeOptions.enableRouteHandle = true;
 
-    _routingEngine.calculateRouteWithRoutingOptions(waypoints, routingOptions, calculateRouteCallback);
+    _routingEngine.calculateRouteWithRoutingOptionsResult(waypoints, routingOptions, calculateRouteCallback);
   }
 
   void calculateTrafficOnRoute(

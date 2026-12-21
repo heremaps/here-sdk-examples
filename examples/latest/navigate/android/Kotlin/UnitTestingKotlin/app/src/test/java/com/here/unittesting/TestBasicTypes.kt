@@ -28,8 +28,8 @@ import com.here.sdk.mapview.MapCameraAnimation
 import com.here.sdk.mapview.MapCameraAnimationFactory
 import com.here.sdk.mapview.MapView
 import com.here.time.Duration
-import junit.framework.TestCase.assertEquals
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,7 +39,6 @@ import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoMoreInteractions
 import org.mockito.Mockito.`when`
-import org.mockito.Mockito.withSettings
 import org.mockito.junit.MockitoJUnitRunner
 
 /**
@@ -50,7 +49,7 @@ import org.mockito.junit.MockitoJUnitRunner
  *
  * To provide a custom implementation, you must either:
  * - Implement the `ConstructorHelper` interface, or
- * - Extend the `ConstructorHelperImpl` class and set the `ConstructorMockHelperInstance` field
+ * - Extend the companion object's `ConstructorHelperImpl` class and set the `ConstructorMockHelperInstance` field
  *   to this implementation.
  *
  * The `ConstructorHelper` interface contains methods named `_constructor(...)`, with one method
@@ -67,12 +66,12 @@ import org.mockito.junit.MockitoJUnitRunner
  * use the ConstructorMockHelperInstance approach. Otherwise, not.
  */
 class GeoCoordinatesUpdateMockHelper :
-    GeoCoordinatesUpdate.ConstructorHelperImpl() {
+    GeoCoordinatesUpdate.Companion.ConstructorHelperImpl() {
 
     /**
      * The `GeoCoordinatesUpdate` class does not have a `coordinates` field. Instead, it has
      * `latitude`, `longitude`, and `altitude` fields. As a result, the default implementation of
-     * `GeoCoordinatesUpdate.ConstructorHelperImpl` cannot initialize these fields. Therefore,
+     * `GeoCoordinatesUpdate.Companion.ConstructorHelperImpl` cannot initialize these fields. Therefore,
      * it is necessary to initialize them using custom logic.
      */
     override fun _constructor(coordinates: GeoCoordinates): GeoCoordinatesUpdate {
@@ -108,7 +107,9 @@ class TestBasicTypes {
     fun tearDown() {
         // Reset back to default implementation.
         GeoCoordinatesUpdate.ConstructorMockHelperInstance =
-            GeoCoordinatesUpdate.ConstructorHelperImpl()
+            GeoCoordinatesUpdate.Companion.ConstructorHelperImpl()
+        Angle.StaticMockHelperInstance = null
+        MapCameraAnimationFactory.StaticMockHelperInstance = null
     }
 
     @Test
@@ -118,8 +119,8 @@ class TestBasicTypes {
         // initialized by the constructor's parameters and altitude has its default value.
         val geoCoordinates = GeoCoordinates(10.0, 20.0)
 
-        assertEquals(geoCoordinates.latitude, 10.0)
-        assertEquals(geoCoordinates.longitude, 20.0)
+        assertEquals(10.0, geoCoordinates.latitude, 0.0)
+        assertEquals(20.0, geoCoordinates.longitude, 0.0)
     }
 
     @Test
@@ -129,9 +130,9 @@ class TestBasicTypes {
         // This constructor uses "GeoCoordinatesUpdateMockHelper", which is set in "setUp".
         val geoCoordinatesUpdate = GeoCoordinatesUpdate(geoCoordinates)
 
-        assertEquals(geoCoordinatesUpdate.latitude, 5.0)
-        assertEquals(geoCoordinatesUpdate.longitude, 10.0)
-        assertEquals(geoCoordinatesUpdate.altitude, 20.0)
+        assertEquals(5.0, geoCoordinatesUpdate.latitude!!, 0.0)
+        assertEquals(10.0, geoCoordinatesUpdate.longitude!!, 0.0)
+        assertEquals(20.0, geoCoordinatesUpdate.altitude!!, 0.0)
     }
 
     @Test
@@ -140,7 +141,7 @@ class TestBasicTypes {
 
         `when`(angleMock.degrees).thenReturn(10.0)
 
-        assertEquals(10.0, angleMock.degrees)
+        assertEquals(10.0, angleMock.degrees, 0.0)
 
         verify(angleMock, times(1)).degrees
         verifyNoMoreInteractions(angleMock)
@@ -152,29 +153,25 @@ class TestBasicTypes {
         `when`(angleMock.degrees).thenReturn(10.0)
 
         // Each HERE SDK class with static methods contains helper code to make mocking easier.
-        // Add heresdk-xxx.jar to access these additional mock helper instances.
-        Angle.StaticMockHelperInstance =
-            mock(Angle.StaticMockHelper::class.java)
+        // Add the Kotlin mock JAR to access these additional mock helper instances.
+        val staticHelper = mock(Angle.Companion.StaticMockHelper::class.java)
+        Angle.StaticMockHelperInstance = staticHelper
 
-        `when`(
-            Angle.StaticMockHelperInstance.fromRadians(anyDouble())
-        ).thenReturn(angleMock)
+        `when`(staticHelper.fromRadians(anyDouble())).thenReturn(angleMock)
 
         // Test static creation of Angle class.
         // Static HERE SDK classes require a StaticMockHelperInstance.
         assertEquals(
             10.0,
-            Angle.fromRadians(0.174533).degrees
+            Angle.fromRadians(0.174533).degrees,
+            0.0
         )
 
-        verify(
-            Angle.StaticMockHelperInstance,
-            times(1)
-        ).fromRadians(anyDouble())
+        verify(staticHelper, times(1)).fromRadians(anyDouble())
 
         verify(angleMock, times(1)).degrees
 
-        verifyNoMoreInteractions(Angle.StaticMockHelperInstance)
+        verifyNoMoreInteractions(staticHelper)
         verifyNoMoreInteractions(angleMock)
     }
 
@@ -192,12 +189,7 @@ class TestBasicTypes {
 
         val mapView = mock(MapView::class.java)
 
-        // When a mock is declared as lenient, none of its stubbings will be checked
-        // for "unnecessary stubbing".
-        val mapCamera = mock(
-            MapCamera::class.java,
-            withSettings().lenient()
-        )
+        val mapCamera = mock(MapCamera::class.java)
 
         val state = MapCamera.State(
             targetCoordinates,
@@ -209,15 +201,15 @@ class TestBasicTypes {
         val mapCameraAnimation =
             mock(MapCameraAnimation::class.java)
 
-        MapCameraAnimationFactory.StaticMockHelperInstance =
-            mock(MapCameraAnimationFactory.StaticMockHelper::class.java)
+        val staticHelper = mock(MapCameraAnimationFactory.Companion.StaticMockHelper::class.java)
+        MapCameraAnimationFactory.StaticMockHelperInstance = staticHelper
 
         `when`(mapView.width).thenReturn(100)
         `when`(mapView.height).thenReturn(100)
         `when`(mapCamera.state).thenReturn(state)
 
         `when`(
-            MapCameraAnimationFactory.StaticMockHelperInstance.flyTo(
+            staticHelper.flyTo(
                 geoCoordinatesUpdate,
                 bowFactor,
                 duration
@@ -233,7 +225,7 @@ class TestBasicTypes {
 
         assertEquals(
             mapCameraAnimation,
-            MapCameraAnimationFactory.StaticMockHelperInstance.flyTo(
+            MapCameraAnimationFactory.flyTo(
                 geoCoordinatesUpdate,
                 bowFactor,
                 duration
@@ -243,5 +235,6 @@ class TestBasicTypes {
         verify(mapView, times(1)).width
         verify(mapView, times(1)).height
         verify(mapCamera, times(1)).state
+        verify(staticHelper, times(1)).flyTo(geoCoordinatesUpdate, bowFactor, duration)
     }
 }

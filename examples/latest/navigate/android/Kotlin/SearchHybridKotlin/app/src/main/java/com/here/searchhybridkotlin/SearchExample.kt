@@ -92,11 +92,6 @@ class SearchExample(private val context: Context, private val mapView: MapView) 
     }
 
     fun onSearchButtonClicked() {
-        if (!isDeviceConnected) {
-            showOfflineSearchOutOfScopeMessage()
-            return
-        }
-
         // Search for "Pizza" and show the results on the map.
         searchExample()
 
@@ -105,20 +100,8 @@ class SearchExample(private val context: Context, private val mapView: MapView) 
     }
 
     fun onGeocodeButtonClicked() {
-        if (!isDeviceConnected) {
-            showOfflineSearchOutOfScopeMessage()
-            return
-        }
-
         // Search for the location that belongs to an address and show it on the map.
         geocodeAnAddress()
-    }
-
-    private fun showOfflineSearchOutOfScopeMessage() {
-        showDialog(
-            "Offline Mode",
-            "Map storage in this app relies solely on caching, so offline maps are not yet loaded. While offline map support could be implemented, offline search is outside the scope of this app. For implementation details, see the OfflineMaps example app."
-        )
     }
 
     private fun searchExample() {
@@ -186,10 +169,9 @@ class SearchExample(private val context: Context, private val mapView: MapView) 
     private val addressSearchCallback = object : SearchCallback {
         override fun onSearchCompleted(searchError: SearchError?, places: List<Place>?) {
             if (searchError != null) {
-                showDialog("Reverse geocoding", "Error: $searchError")
+                showDialog("Reverse geocoding", getSearchErrorMessage(searchError))
                 return
             }
-            // If error is null, list is guaranteed to be not empty.
             showDialog("Reverse geocoded address:", places!![0].address.addressText)
         }
     }
@@ -265,17 +247,9 @@ class SearchExample(private val context: Context, private val mapView: MapView) 
     private val querySearchCallback = object : SearchCallback {
         override fun onSearchCompleted(searchError: SearchError?, places: List<Place>?) {
             if (searchError != null) {
-                // Note: When using the OfflineSearchEngine, the HERE SDK searches only on cached map data and
-                // search results may not be available for all zoom levels.
-                // Please also note that it may take time until the required map data is loaded.
-                // Subsequently, the cache is filled when a user pans and zooms the map.
-                //
-                // For best results, it is recommended to permanently install offline region data and use the
-                // OfflineSearchEngine for areas where region data has been installed.
-                showDialog("Search", "Error: $searchError")
+                showDialog("Search", getSearchErrorMessage(searchError))
                 return
             }
-            // If error is null, list is guaranteed to be not empty.
             showDialog("Search", "Results: ${places!!.size}")
 
             // Add new marker for each search result on map.
@@ -297,10 +271,9 @@ class SearchExample(private val context: Context, private val mapView: MapView) 
     private val autosuggestCallback = object : SuggestCallback {
         override fun onSuggestCompleted(searchError: SearchError?, suggestions: List<Suggestion>?) {
             if (searchError != null) {
-                Log.d(LOG_TAG, "Autosuggest Error: ${searchError.name}")
+                Log.d(LOG_TAG, "Autosuggest: ${getSearchErrorMessage(searchError)}")
                 return
             }
-            // If error is null, list is guaranteed to be not empty.
             Log.d(LOG_TAG, "Autosuggest results: ${suggestions!!.size}")
             for (autosuggestResult in suggestions) {
                 var addressText = "Not a place."
@@ -399,7 +372,7 @@ class SearchExample(private val context: Context, private val mapView: MapView) 
     private val geocodeAddressSearchCallback = object : SearchCallback {
         override fun onSearchCompleted(searchError: SearchError?, places: List<Place>?) {
             if (searchError != null) {
-                showDialog("Geocoding", "Error: $searchError")
+                showDialog("Geocoding", getSearchErrorMessage(searchError))
                 return
             }
             for (geocodingResult in places!!) {
@@ -473,6 +446,16 @@ class SearchExample(private val context: Context, private val mapView: MapView) 
         isDeviceConnected = false
         Toast.makeText(context, "The app will now use the OfflineSearchEngine.", Toast.LENGTH_LONG)
             .show()
+    }
+
+    private fun getSearchErrorMessage(searchError: SearchError): String {
+        return when (searchError) {
+            SearchError.NO_RESULTS_FOUND -> "No results found."
+            SearchError.MAP_NOT_READY -> "Error: $searchError\n\nOffline map data is incomplete or not ready. " +
+                "For offline use, this app relies on cached map data. For production use, it is recommended to download regions. " +
+                "See the OfflineMaps example app for managing offline maps."
+            else -> "Error: $searchError"
+        }
     }
 
     private fun showDialog(title: String, message: String) {

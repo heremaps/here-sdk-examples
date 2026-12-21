@@ -77,7 +77,7 @@ public class MainActivity extends AppCompatActivity {
         SDKOptions options = new SDKOptions(authenticationMode);
 
         try {
-            Context context = this;
+            Context context = getApplicationContext();
             SDKNativeEngine.makeSharedInstance(context, options);
         } catch (InstantiationErrorException e) {
             throw new RuntimeException("Initialization of HERE SDK failed: " + e.error.name());
@@ -157,9 +157,13 @@ public class MainActivity extends AppCompatActivity {
 
     private void disposeHERESDK() {
         if (routingWithAvoidanceOptionExample != null) {
-            routingWithAvoidanceOptionExample.dispose();
+            routingWithAvoidanceOptionExample.dispose(this::disposeSDKNativeEngine);
+        } else {
+            disposeSDKNativeEngine();
         }
+    }
 
+    private void disposeSDKNativeEngine() {
         // Free HERE SDK resources before the application shuts down.
         // Usually, this should be called only on application termination.
         // Afterwards, the HERE SDK is no longer usable unless it is initialized again.

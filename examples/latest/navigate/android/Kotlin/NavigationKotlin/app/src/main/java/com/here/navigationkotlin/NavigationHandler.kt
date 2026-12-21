@@ -299,10 +299,13 @@ class NavigationHandler(
         lastTrafficUpdateInMilliseconds = now
 
         val sectionProgressList = routeProgress.sectionProgress
-        val lastSectionProgress = sectionProgressList[sectionProgressList.size - 1]
-        val traveledDistanceOnLastSectionInMeters =
-            currentRoute.lengthInMeters - lastSectionProgress.remainingDistanceInMeters
         val lastTraveledSectionIndex = routeProgress.routeMatchedLocation.sectionIndex
+        val lastSection = currentRoute.sections[lastTraveledSectionIndex]
+        // SectionProgress is non-empty and accumulates progress from the current section onward.
+        // Its first item gives the remaining distance to the current section's end, and its last item gives the remaining distance to the destination.
+        // Subtract the first remaining distance from the section length to get the offset required by calculateTrafficOnRoute().
+        val traveledDistanceOnLastSectionInMeters =
+            lastSection.lengthInMeters - sectionProgressList[0].remainingDistanceInMeters
 
         routingEngine.calculateTrafficOnRoute(
             currentRoute,

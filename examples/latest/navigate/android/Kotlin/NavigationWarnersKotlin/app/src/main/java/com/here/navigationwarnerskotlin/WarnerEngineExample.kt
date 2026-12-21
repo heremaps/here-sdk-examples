@@ -30,8 +30,9 @@ import com.here.sdk.navigation.SafetyCameraWarningOptions
 import com.here.sdk.navigation.SchoolZoneWarningOptions
 import com.here.sdk.navigation.VisualNavigator
 import com.here.sdk.navigation.WarningType
+import com.here.sdk.warner.CurvatureWarningOptions
+import com.here.sdk.warner.SlopeWarningOptions
 import com.here.sdk.warner.WarnerEngine
-import com.here.sdk.warner.Warning
 import com.here.sdk.warner.WarningListener
 import com.here.sdk.warner.WarningOptions
 import com.here.sdk.warner.WarningStatus
@@ -47,6 +48,7 @@ class WarnerEngineExample {
 
     private lateinit var warnerEngine: WarnerEngine
     private val speedBumpWarningProvider: SpeedBumpWarningProvider = SpeedBumpWarningProvider()
+    private val variableSpeedLimitWarningProvider: VariableSpeedLimitWarningProvider = VariableSpeedLimitWarningProvider()
 
     // Sets up the WarnerEngine obtained from the given VisualNavigator.
     // The WarnerEngine provides a unified approach to handle navigation warnings:
@@ -86,10 +88,36 @@ class WarnerEngineExample {
 
     // Registers custom warning providers with the WarnerEngine before enabling warnings.
     private fun registerCustomProvider() {
-        val segmentDataLoaderOptions = SegmentDataLoaderOptions()
+        // Register speed bump warning provider.
+        val speedBumpOptions = SegmentDataLoaderOptions()
         // Load per-segment "special speed situations" (e.g. speed-bump presence and offsets) so the provider can detect and compute distances.
-        segmentDataLoaderOptions.loadSpecialSpeedSituations = true
-        warnerEngine.addCustomWarningProvider(speedBumpWarningProvider, segmentDataLoaderOptions)
+        speedBumpOptions.loadSpecialSpeedSituations = true
+        warnerEngine.addCustomWarningProvider(speedBumpWarningProvider, speedBumpOptions)
+
+        // Configure notification distances for custom speed bump warnings.
+        // These determine how far ahead (in meters) the AHEAD warning fires, based on current speed.
+        val speedBumpDistances = warnerEngine.getCustomWarningNotificationDistances(
+                SpeedBumpWarningProvider.SPEED_BUMP_WARNING_ID)
+        speedBumpDistances.slowSpeedDistanceInMeters = 500
+        speedBumpDistances.regularSpeedDistanceInMeters = 750
+        speedBumpDistances.fastSpeedDistanceInMeters = 1500
+        warnerEngine.setCustomWarningNotificationDistances(
+                SpeedBumpWarningProvider.SPEED_BUMP_WARNING_ID, speedBumpDistances)
+
+        // Register variable speed limit warning provider.
+        val variableSpeedLimitOptions = SegmentDataLoaderOptions()
+        // Load variable speed limit attributes for detecting dynamic speed limit changes.
+        variableSpeedLimitOptions.loadVariableSpeedLimit = true
+        warnerEngine.addCustomWarningProvider(variableSpeedLimitWarningProvider, variableSpeedLimitOptions)
+
+        // Configure notification distances for variable speed limit warnings.
+        val variableSpeedLimitDistances = warnerEngine.getCustomWarningNotificationDistances(
+                VariableSpeedLimitWarningProvider.VARIABLE_SPEED_LIMIT_WARNING_ID)
+        variableSpeedLimitDistances.slowSpeedDistanceInMeters = 200
+        variableSpeedLimitDistances.regularSpeedDistanceInMeters = 500
+        variableSpeedLimitDistances.fastSpeedDistanceInMeters = 1000
+        warnerEngine.setCustomWarningNotificationDistances(
+                VariableSpeedLimitWarningProvider.VARIABLE_SPEED_LIMIT_WARNING_ID, variableSpeedLimitDistances)
     }
 
     // Configures all warning options through the WarnerEngine's WarningOptions.
@@ -128,6 +156,16 @@ class WarnerEngineExample {
         realisticViewWarningOptions.darkTheme = false
         warningOptions.realisticViewWarningOptions = realisticViewWarningOptions
 
+        // Configure slope warning options.
+        val slopeWarningOptions = SlopeWarningOptions()
+        slopeWarningOptions.minAbsoluteSlopeInDegree = 10.0
+        warningOptions.slopeWarningOptions = slopeWarningOptions
+
+        // Configure curvature warning options.
+        val curvatureWarningOptions = CurvatureWarningOptions()
+        curvatureWarningOptions.minRadiusInMeters = 500.0
+        warningOptions.curvatureWarningOptions = curvatureWarningOptions
+
         // Apply all warning options at once.
         warnerEngine.warningOptions = warningOptions
     }
@@ -162,6 +200,8 @@ class WarnerEngineExample {
             WarningType.TRAFFIC_MERGE,
             WarningType.TOLL_STOP,
             WarningType.LANE_DECREASE,
+            WarningType.SLOPE,
+            WarningType.CURVATURE,
             WarningType.CUSTOM
         )
         warnerEngine.setEnabledWarnings(enabledWarnings)
@@ -182,12 +222,14 @@ class WarnerEngineExample {
             WarningType.REALISTIC_VIEW -> handleRealisticViewWarning(warningUpdate, warningsRegistry)
             WarningType.TOLL_STOP -> handleTollStopWarning(warningUpdate, warningsRegistry)
             WarningType.TRAFFIC_MERGE -> handleTrafficMergeWarning(warningUpdate, warningsRegistry)
+            WarningType.SLOPE -> handleSlopeWarning(warningUpdate, warningsRegistry)
+            WarningType.CURVATURE -> handleCurvatureWarning(warningUpdate, warningsRegistry)
             WarningType.CUSTOM -> handleCustomWarning(warningUpdate, warningsRegistry)
             else -> Log.d(TAG, "Unhandled warning type: ${warningUpdate.warning.warningType.name}, warning status: ${warningUpdate.warningStatus.name}")
         }
     }
 
-    // Handles custom speed bumps warnings provided by the SpeedBumpWarningProvider.
+    // Handles custom warnings delivered by the WarnerEngine.
     private fun handleCustomWarning(warningUpdate: WarningUpdate, warningsRegistry: WarningsRegistry) {
         val customWarning = warningsRegistry.getCustomWarning(warningUpdate.warning)
         if (customWarning == null) {
@@ -198,6 +240,11 @@ class WarnerEngineExample {
             val segRef = speedBumpWarningProvider.getSegmentReference(customWarning)
             Log.d(TAG, "Speed bump " + (if (warningUpdate.warningStatus == WarningStatus.AHEAD) "ahead" else "passed")
                     + ". segmentRef=" + segRef)
+        } else if (customWarning.customWarningType == VariableSpeedLimitWarningProvider.VARIABLE_SPEED_LIMIT_WARNING_ID) {
+            val segRef = variableSpeedLimitWarningProvider.getSegmentReference(customWarning)
+            val distance = variableSpeedLimitWarningProvider.getDistanceInMeters(customWarning)
+            Log.d(TAG, "Variable speed limit " + (if (warningUpdate.warningStatus == WarningStatus.AHEAD) "ahead" else "passed")
+                    + " in: " + distance + " meters. segmentRef=" + segRef)
         } else {
             Log.d(TAG, "Unsupported custom warning type: " + customWarning.customWarningType)
         }
@@ -448,6 +495,44 @@ class WarnerEngineExample {
                         ", with lanes = ${trafficMergeWarning.laneCount}")
             WarningStatus.PASSED -> Log.d(TAG,
                 "TrafficMerge: ${trafficMergeWarning.roadType.name} passed.")
+            else -> {}
+        }
+    }
+
+    // Handles slope warnings.
+    // Notifies about steep road slopes (uphill or downhill) that are ahead on the route.
+    private fun handleSlopeWarning(warningUpdate: WarningUpdate, warningsRegistry: WarningsRegistry) {
+        val slopeWarning = warningsRegistry.getSlopeWarning(warningUpdate.warning) ?: run {
+            Log.d(TAG, "SlopeWarning: No detailed data available.")
+            return
+        }
+
+        when (warningUpdate.warningStatus) {
+            WarningStatus.AHEAD -> Log.d(TAG,
+                "SlopeWarning ahead in: ${warningUpdate.distanceTillStartInMeters} meters" +
+                        ", slope angle (degrees): ${slopeWarning.slopeInDegrees}")
+            WarningStatus.REACHED -> Log.d(TAG,
+                "SlopeWarning reached, slope angle (degrees): ${slopeWarning.slopeInDegrees}")
+            WarningStatus.PASSED -> Log.d(TAG, "SlopeWarning passed.")
+            else -> {}
+        }
+    }
+
+    // Handles curvature warnings.
+    // Notifies about tight curves ahead on the route with their radius information.
+    private fun handleCurvatureWarning(warningUpdate: WarningUpdate, warningsRegistry: WarningsRegistry) {
+        val curvatureWarning = warningsRegistry.getCurvatureWarning(warningUpdate.warning) ?: run {
+            Log.d(TAG, "CurvatureWarning: No detailed data available.")
+            return
+        }
+
+        when (warningUpdate.warningStatus) {
+            WarningStatus.AHEAD -> Log.d(TAG,
+                "CurvatureWarning ahead in: ${warningUpdate.distanceTillStartInMeters} meters" +
+                        ", curve radius (meters): ${curvatureWarning.radiusInMeters}")
+            WarningStatus.REACHED -> Log.d(TAG,
+                "CurvatureWarning reached, curve radius (meters): ${curvatureWarning.radiusInMeters}")
+            WarningStatus.PASSED -> Log.d(TAG, "CurvatureWarning passed.")
             else -> {}
         }
     }

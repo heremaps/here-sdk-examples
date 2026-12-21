@@ -22,6 +22,7 @@ import 'package:here_sdk/mapdata.dart';
 import 'package:here_sdk/routing.dart';
 import 'package:here_sdk/warner.dart';
 import 'SpeedBumpWarningProvider.dart';
+import 'VariableSpeedLimitWarningProvider.dart';
 
 /// This class shows how to use the unified WarnerEngine to receive all navigation warnings
 /// through a single [WarningListener]. The WarnerEngine is obtained from the [VisualNavigator]
@@ -31,6 +32,7 @@ class WarnerEngineExample {
   late WarnerEngine _warnerEngine;
   bool _isSetUp = false;
   final _speedBumpWarningProvider = SpeedBumpWarningProvider();
+  final _variableSpeedLimitWarningProvider = VariableSpeedLimitWarningProvider();
 
   /// Sets up the WarnerEngine obtained from the given [VisualNavigator].
   /// The WarnerEngine provides a unified approach to handle navigation warnings:
@@ -105,6 +107,16 @@ class WarnerEngineExample {
     realisticViewWarningOptions.darkTheme = false;
     warningOptions.realisticViewWarningOptions = realisticViewWarningOptions;
 
+    // Configure slope warning options.
+    SlopeWarningOptions slopeWarningOptions = SlopeWarningOptions();
+    slopeWarningOptions.minAbsoluteSlopeInDegree = 10.0;
+    warningOptions.slopeWarningOptions = slopeWarningOptions;
+
+    // Configure curvature warning options.
+    CurvatureWarningOptions curvatureWarningOptions = CurvatureWarningOptions();
+    curvatureWarningOptions.minRadiusInMeters = 500.0;
+    warningOptions.curvatureWarningOptions = curvatureWarningOptions;
+
     // Apply all warning options at once.
     _warnerEngine.warningOptions = warningOptions;
   }
@@ -125,26 +137,48 @@ class WarnerEngineExample {
 
   /// Registers custom warning providers with the WarnerEngine before enabling warnings.
   void _registerCustomProvider() {
-    SegmentDataLoaderOptions segmentDataLoaderOptions = SegmentDataLoaderOptions();
+    // Register speed bump warning provider.
+    SegmentDataLoaderOptions speedBumpOptions = SegmentDataLoaderOptions();
     // Load per-segment "special speed situations" so the provider can detect speed bumps.
-    segmentDataLoaderOptions.loadSpecialSpeedSituations = true;
+    speedBumpOptions.loadSpecialSpeedSituations = true;
     _warnerEngine.addCustomWarningProvider(
         CustomWarningProvider(
           () => _speedBumpWarningProvider.getCustomWarningType(),
           (SegmentData currentSegment, SegmentData? previousSegment) =>
               _speedBumpWarningProvider.getWarnings(currentSegment, previousSegment),
         ),
-        segmentDataLoaderOptions);
+        speedBumpOptions);
 
     // Configure notification distances for custom speed bump warnings.
     // These determine how far ahead (in meters) the AHEAD warning fires, based on current speed.
-    WarningNotificationDistances customDistances = _warnerEngine
+    WarningNotificationDistances speedBumpDistances = _warnerEngine
         .getCustomWarningNotificationDistances(SpeedBumpWarningProvider.speedBumpWarningId);
-    customDistances.slowSpeedDistanceInMeters = 500;
-    customDistances.regularSpeedDistanceInMeters = 750;
-    customDistances.fastSpeedDistanceInMeters = 1500;
+    speedBumpDistances.slowSpeedDistanceInMeters = 500;
+    speedBumpDistances.regularSpeedDistanceInMeters = 750;
+    speedBumpDistances.fastSpeedDistanceInMeters = 1500;
     _warnerEngine.setCustomWarningNotificationDistances(
-        SpeedBumpWarningProvider.speedBumpWarningId, customDistances);
+        SpeedBumpWarningProvider.speedBumpWarningId, speedBumpDistances);
+
+    // Register variable speed limit warning provider.
+    SegmentDataLoaderOptions variableSpeedLimitOptions = SegmentDataLoaderOptions();
+    // Load variable speed limit attributes for detecting dynamic speed limit changes.
+    variableSpeedLimitOptions.loadVariableSpeedLimit = true;
+    _warnerEngine.addCustomWarningProvider(
+        CustomWarningProvider(
+          () => _variableSpeedLimitWarningProvider.getCustomWarningType(),
+          (SegmentData currentSegment, SegmentData? previousSegment) =>
+              _variableSpeedLimitWarningProvider.getWarnings(currentSegment, previousSegment),
+        ),
+        variableSpeedLimitOptions);
+
+    // Configure notification distances for variable speed limit warnings.
+    WarningNotificationDistances variableSpeedLimitDistances = _warnerEngine
+        .getCustomWarningNotificationDistances(VariableSpeedLimitWarningProvider.variableSpeedLimitWarningId);
+    variableSpeedLimitDistances.slowSpeedDistanceInMeters = 200;
+    variableSpeedLimitDistances.regularSpeedDistanceInMeters = 500;
+    variableSpeedLimitDistances.fastSpeedDistanceInMeters = 1000;
+    _warnerEngine.setCustomWarningNotificationDistances(
+        VariableSpeedLimitWarningProvider.variableSpeedLimitWarningId, variableSpeedLimitDistances);
   }
 
   /// Required: setEnabledWarnings() must be called to receive any warnings at all.
@@ -164,6 +198,8 @@ class WarnerEngineExample {
       WarningType.trafficMerge,
       WarningType.tollStop,
       WarningType.laneDecrease,
+      WarningType.slope,
+      WarningType.curvature,
       WarningType.custom
     ];
     _warnerEngine.setEnabledWarnings(enabledWarnings);
@@ -203,6 +239,12 @@ class WarnerEngineExample {
         break;
       case WarningType.trafficMerge:
         _handleTrafficMergeWarning(warningUpdate, warningsRegistry);
+        break;
+      case WarningType.slope:
+        _handleSlopeWarning(warningUpdate, warningsRegistry);
+        break;
+      case WarningType.curvature:
+        _handleCurvatureWarning(warningUpdate, warningsRegistry);
         break;
       case WarningType.custom:
         _handleCustomWarning(warningUpdate, warningsRegistry);
@@ -460,6 +502,48 @@ class WarnerEngineExample {
     }
   }
 
+  /// Handles slope warnings.
+  /// Notifies about steep road slopes (uphill or downhill) ahead on the route.
+  void _handleSlopeWarning(WarningUpdate warningUpdate, WarningsRegistry warningsRegistry) {
+    SlopeWarning? slopeWarning = warningsRegistry.getSlopeWarning(warningUpdate.warning);
+    if (slopeWarning == null) {
+      print("SlopeWarning: No detailed data available.");
+      return;
+    }
+
+    if (warningUpdate.warningStatus == WarningStatus.ahead) {
+      // The start indicates where the slope begins.
+      print("SlopeWarning ahead in: ${warningUpdate.distanceTillStartInMeters} meters.");
+      print("Slope angle (degrees): ${slopeWarning.slopeInDegrees}");
+    } else if (warningUpdate.warningStatus == WarningStatus.reached) {
+      print("A slope has been reached.");
+      print("Slope angle (degrees): ${slopeWarning.slopeInDegrees}");
+    } else if (warningUpdate.warningStatus == WarningStatus.passed) {
+      print("A slope has been passed.");
+    }
+  }
+
+  /// Handles curvature warnings.
+  /// Notifies about tight curves ahead on the route.
+  void _handleCurvatureWarning(WarningUpdate warningUpdate, WarningsRegistry warningsRegistry) {
+    CurvatureWarning? curvatureWarning = warningsRegistry.getCurvatureWarning(warningUpdate.warning);
+    if (curvatureWarning == null) {
+      print("CurvatureWarning: No detailed data available.");
+      return;
+    }
+
+    if (warningUpdate.warningStatus == WarningStatus.ahead) {
+      // The start indicates where the curve begins.
+      print("CurvatureWarning ahead in: ${warningUpdate.distanceTillStartInMeters} meters.");
+      print("Curve radius (meters): ${curvatureWarning.radiusInMeters}");
+    } else if (warningUpdate.warningStatus == WarningStatus.reached) {
+      print("A curve has been reached.");
+      print("Curve radius (meters): ${curvatureWarning.radiusInMeters}");
+    } else if (warningUpdate.warningStatus == WarningStatus.passed) {
+      print("A curve has been passed.");
+    }
+  }
+
   /// Handles custom warnings delivered by the WarnerEngine.
   /// Decode the CustomWarning from the WarningsRegistry and check its customWarningType.
   void _handleCustomWarning(WarningUpdate warningUpdate, WarningsRegistry warningsRegistry) {
@@ -473,6 +557,12 @@ class WarnerEngineExample {
       // The WarnerEngine provides warningStatus (ahead/passed) based on startOffsetInMeters.
       String status = warningUpdate.warningStatus == WarningStatus.ahead ? "ahead" : "passed";
       print("Speed bump $status. segmentRef=$segRef");
+    } else if (customWarning.customWarningType == VariableSpeedLimitWarningProvider.variableSpeedLimitWarningId) {
+      String? segRef = _variableSpeedLimitWarningProvider.getSegmentReference(customWarning);
+      double? distance = _variableSpeedLimitWarningProvider.getDistanceInMeters(customWarning);
+      // The WarnerEngine provides warningStatus (ahead/passed) based on startOffsetInMeters.
+      String status = warningUpdate.warningStatus == WarningStatus.ahead ? "ahead" : "passed";
+      print("Variable speed limit $status in: $distance meters. segmentRef=$segRef");
     } else {
       print("Unsupported custom warning type: ${customWarning.customWarningType}");
     }

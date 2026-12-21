@@ -46,6 +46,9 @@ class NavigationExample : DynamicRoutingDelegate, MessageDelegate {
             fatalError("Failed to initialize VisualNavigator. Cause: \(engineInstantiationError)")
         }
 
+        // Show live map traffic on the route during navigation.
+        visualNavigator.trafficVisualizationMode = .realtime
+
         self.routeCalculator = routeCalculator
 
         // By default, enable auto-zoom during guidance.

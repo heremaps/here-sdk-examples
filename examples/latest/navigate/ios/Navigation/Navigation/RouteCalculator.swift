@@ -34,7 +34,7 @@ class RouteCalculator {
     
     func calculateRoute(start: Waypoint,
                         destination: Waypoint,
-                        calculateRouteCompletionHandler: @escaping CalculateRouteCompletionHandler) {
+                        calculateRouteCompletionHandler: @escaping CalculateRouteResultCallback) {
         
         // A route handle is required for the DynamicRoutingEngine to get updates on traffic-optimized routes.
         var routingOptions = RoutingOptions()

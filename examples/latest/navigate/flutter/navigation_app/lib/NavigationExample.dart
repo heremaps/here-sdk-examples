@@ -73,6 +73,9 @@ class NavigationExample {
       throw Exception("Initialization of VisualNavigator failed.");
     }
 
+    // Show live map traffic on the route during navigation.
+    _visualNavigator.trafficVisualizationMode = TrafficVisualizationMode.realtime;
+
     // Enable auto-zoom during guidance.
     _visualNavigator.cameraBehavior = DynamicCameraBehavior();
 
