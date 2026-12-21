@@ -17,10 +17,29 @@ repositories {
 // We need their names because the AARs must be added as named dependencies.
 // Adding them through fileTree() would make it impossible to exclude them
 // from the unit test configuration later.
-val hereSdkArtifactNames = fileTree("libs") {
-    include("heresdk-*.aar")
-}.files.map { file ->
-    file.nameWithoutExtension
+val hereSdkAars = fileTree("libs") {
+    include("heresdk-*.aar", "here-sdk-*.aar")
+}.files.sortedBy { it.name }
+val hereSdkArtifactNames = hereSdkAars.map { it.nameWithoutExtension }
+
+// The Kotlin mock JAR omits the shared time types used by HERE SDK APIs.
+val hereSdkClassArchives = hereSdkAars.mapIndexed { index, aar ->
+    tasks.register<Sync>("extractHereSdkClasses$index") {
+        from(zipTree(aar)) {
+            include("classes.jar")
+        }
+        into(layout.buildDirectory.dir("here-sdk-mock-support/$index"))
+    }
+}
+val hereSdkMockSupport = tasks.register<Jar>("hereSdkMockSupport") {
+    hereSdkClassArchives.forEach { extractClasses ->
+        dependsOn(extractClasses)
+        from(extractClasses.map { zipTree(it.destinationDir.resolve("classes.jar")) }) {
+            include("com/here/time/**")
+        }
+    }
+    archiveClassifier.set("here-sdk-mock-support")
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
 // Unit tests must not use the real HERE SDK AAR.
@@ -97,9 +116,10 @@ dependencies {
     // Use the HERE SDK mock library for local JVM unit tests.
     testImplementation(
         fileTree("libs") {
-            include("heresdk-*-mock-*.jar")
+            include("*mock*.jar")
         }
     )
+    testImplementation(files(hereSdkMockSupport))
 
     // -------------------------------------------------------------------------
     // Android

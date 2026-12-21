@@ -149,23 +149,30 @@ class RoutingExample {
 
     private func calculateRoute(waypoints: Array<Waypoint>) {
         currentRouteCalculationTask = routingEngine.calculateRoute(with: waypoints,
-                                     options: getRoutingOptions()) { (routingError, routes) in
-            
-            if let error = routingError {
-                self.showDialog(title: "Error while calculating a route:", message: "\(error)")
+                                     options: getRoutingOptions()) { result in
+            for notice in result.notices {
+                print("Routing notice: \(notice.code), severity: \(notice.severity)")
+            }
+            if let error = result.error {
+                if let responseError = error.responseError {
+                    print("Routing response error: \(responseError.code), action: \(responseError.action), correlation ID: \(responseError.correlationId)")
+                }
+                self.showDialog(title: "Error while calculating a route:", message: "\(error.routingError)")
                 return
             }
-            
-            // When routingError is nil, routes is guaranteed to contain at least one route.
-            let route = routes!.first
-            self.currentRoute = routes!.first!
-            self.showRouteDetails(route: self.currentRoute!)
-            self.showRouteOnMap(route: self.currentRoute!)
-            self.logRouteRailwayCrossingDetails(route: self.currentRoute!)
-            self.logRouteSectionDetails(route: self.currentRoute!)
-            self.logRouteViolations(route: self.currentRoute!)
-            self.logTollDetails(route: self.currentRoute!)
-            self.animateToRoute(route: self.currentRoute!)
+            guard let route = result.routes.first else {
+                self.showDialog(title: "Error while calculating a route:", message: "No routes returned.")
+                return
+            }
+
+            self.currentRoute = route
+            self.showRouteDetails(route: route)
+            self.showRouteOnMap(route: route)
+            self.logRouteRailwayCrossingDetails(route: route)
+            self.logRouteSectionDetails(route: route)
+            self.logRouteViolations(route: route)
+            self.logTollDetails(route: route)
+            self.animateToRoute(route: route)
             self.showWaypointsOnMap(waypoints: waypoints)
         }
     }

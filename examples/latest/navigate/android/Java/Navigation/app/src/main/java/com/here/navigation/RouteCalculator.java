@@ -20,10 +20,8 @@
 package com.here.navigation;
 
 import com.here.sdk.core.errors.InstantiationErrorException;
-import com.here.sdk.routing.CalculateRouteCallback;
-import com.here.sdk.routing.CalculateTrafficOnRouteCallback;
+import com.here.sdk.routing.CalculateRouteResultCallback;
 import com.here.sdk.routing.RoutingOptions;
-import com.here.sdk.routing.Route;
 import com.here.sdk.routing.RoutingEngine;
 import com.here.sdk.routing.Waypoint;
 
@@ -46,7 +44,7 @@ public class RouteCalculator {
 
     public void calculateRoute(Waypoint startWaypoint,
                                Waypoint destinationWaypoint,
-                               CalculateRouteCallback calculateRouteCallback) {
+                               CalculateRouteResultCallback calculateRouteCallback) {
         List<Waypoint> waypoints =
                 new ArrayList<>(Arrays.asList(startWaypoint, destinationWaypoint));
 

@@ -20,6 +20,8 @@
 package com.here.routingwithavoidanceoptions;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.widget.Toast;
 
@@ -82,6 +84,8 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 // This example shows how to use avoidance options to block roads.
 // Roads to avoid can be picked from the map.
@@ -106,6 +110,10 @@ public class RoutingWithAvoidanceOptionExample {
     private final MapMarker destinationMapMarker;
     private SegmentReference currentlySelectedsegmentReference;
     private final SegmentDataLoader segmentDataLoader;
+    private final ExecutorService segmentDataExecutor = Executors.newSingleThreadExecutor();
+    private final Handler mainThreadHandler = new Handler(Looper.getMainLooper());
+    private boolean disposed;
+    private int segmentDataGeneration;
     private final String METADATA_SEGMENT_ID_KEY = "segmentId";
     private final String METADATA_TILE_PARTITION_ID_KEY = "tilePartitionId";
     private boolean setLongpressDestination;
@@ -274,21 +282,30 @@ public class RoutingWithAvoidanceOptionExample {
 
     // Fetch information from the map around the given GeoCoordinates and load segment data synchronously.
     public void fetchOCMSegmentIDs(GeoCoordinates geoCoordinates) {
-
-        List<OCMSegmentId> segmentIds;
-
-        try {
-            // The smaller the radius, the more precisely a user can select a road on the map.
-            // With a broader area around the origin multiple segments can be vizualized at once.
-            double radiusInMeters = 5;
-            segmentIds = segmentDataLoader.getSegmentsAroundCoordinates(geoCoordinates, radiusInMeters);
-
-            for (OCMSegmentId segmentId : segmentIds) {
-                loadSegmentData(segmentId);
-            }
-        } catch (MapDataLoaderException e) {
-            throw new RuntimeException("SegmentDataLoader.loadData failed: ${e.toString()}");
+        if (disposed) {
+            return;
         }
+        int generation = segmentDataGeneration;
+        // Run SegmentDataLoader calls on a background thread because it loads map data synchronously and may block the main thread.
+        segmentDataExecutor.execute(() -> {
+            try {
+                // The smaller the radius, the more precisely a user can select a road on the map.
+                // With a broader area around the origin multiple segments can be visualized at once.
+                double radiusInMeters = 5;
+                List<OCMSegmentId> segmentIds = segmentDataLoader.getSegmentsAroundCoordinates(geoCoordinates, radiusInMeters);
+
+                for (OCMSegmentId segmentId : segmentIds) {
+                    SegmentData segmentData = loadSegmentData(segmentId);
+                    mainThreadHandler.post(() -> {
+                        if (!disposed && generation == segmentDataGeneration) {
+                            showSegmentData(segmentData);
+                        }
+                    });
+                }
+            } catch (MapDataLoaderException e) {
+                Log.e(TAG, "SegmentDataLoader loadData failed:", e);
+            }
+        });
     }
 
     // The MapMatcher aligns location signals to the road network, improving
@@ -321,15 +338,33 @@ public class RoutingWithAvoidanceOptionExample {
             mapMatchedSegmentId.localId = Math.toIntExact(mapMatchedLocation.segmentReference.localId);
             mapMatchedSegmentId.tilePartitionId = Math.toIntExact(mapMatchedLocation.segmentReference.tilePartitionId);
 
-            loadSegmentData(mapMatchedSegmentId);
+            loadMatchedSegmentData(mapMatchedSegmentId);
         } else {
             Log.d(TAG,"Location could not be map-matched. Check if the picked location is within 50-meter radius of a road.");
         }
     }
 
-    private void loadSegmentData(OCMSegmentId ocmSegmentId)  {
-        SegmentData segmentData;
+    private void loadMatchedSegmentData(OCMSegmentId ocmSegmentId) {
+        if (disposed) {
+            return;
+        }
+        int generation = segmentDataGeneration;
+        // Run SegmentDataLoader calls on a background thread because it loads map data synchronously and may block the main thread.
+        segmentDataExecutor.execute(() -> {
+            try {
+                SegmentData segmentData = loadSegmentData(ocmSegmentId);
+                mainThreadHandler.post(() -> {
+                    if (!disposed && generation == segmentDataGeneration) {
+                        showSegmentData(segmentData);
+                    }
+                });
+            } catch (MapDataLoaderException e) {
+                Log.e(TAG, "SegmentDataLoader failed to load matched segment data:", e);
+            }
+        });
+    }
 
+    private SegmentData loadSegmentData(OCMSegmentId ocmSegmentId) throws MapDataLoaderException {
         // The necessary SegmentDataLoaderOptions need to be turned on in order to find the
         // requested information.
         // It is recommended to turn on only the data you are interested in by setting
@@ -341,12 +376,10 @@ public class RoutingWithAvoidanceOptionExample {
         segmentDataLoaderOptions.loadFunctionalRoadClass = true;
         segmentDataLoaderOptions.loadPolyline = true;
 
-        try {
-            segmentData = segmentDataLoader.loadData(ocmSegmentId, segmentDataLoaderOptions);
-        } catch (MapDataLoaderException e) {
-            throw new RuntimeException(e);
-        }
+        return segmentDataLoader.loadData(ocmSegmentId, segmentDataLoaderOptions);
+    }
 
+    private void showSegmentData(SegmentData segmentData) {
         List<SegmentSpanData> segmentSpanDataList = segmentData.getSpans();
         SegmentReference segmentReference = segmentData.getSegmentReference();
 
@@ -497,6 +530,7 @@ public class RoutingWithAvoidanceOptionExample {
     }
 
     public void clearMap() {
+        segmentDataGeneration++;
         clearRoute();
         clearSegmentPolylines();
         clearMapMatchedMarkers();
@@ -548,7 +582,14 @@ public class RoutingWithAvoidanceOptionExample {
 
     // Dispose the RoutingEngine instance to cancel any pending requests
     // and shut it down for proper resource cleanup.
-    public void dispose() {
+    public void dispose(Runnable onSegmentDataExecutorStopped) {
+        if (disposed) {
+            return;
+        }
+        disposed = true;
+        // Notify the main thread after all submitted SegmentDataLoader tasks have finished.
+        segmentDataExecutor.execute(() -> mainThreadHandler.post(onSegmentDataExecutorStopped));
+        segmentDataExecutor.shutdown();
         routingEngine.dispose();
     }
 }

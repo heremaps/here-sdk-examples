@@ -37,6 +37,7 @@ import com.here.sdk.maploader.MapLoaderError;
 import com.here.sdk.mapview.MapView;
 import com.here.sdk.navigation.DynamicCameraBehavior;
 import com.here.sdk.navigation.SpeedBasedCameraBehavior;
+import com.here.sdk.navigation.TrafficVisualizationMode;
 import com.here.sdk.navigation.VisualNavigator;
 import com.here.sdk.prefetcher.PolygonPrefetcher;
 import com.here.sdk.prefetcher.PrefetchStatusListener;
@@ -84,6 +85,9 @@ public class NavigationExample {
         } catch (InstantiationErrorException e) {
             throw new RuntimeException("Initialization of VisualNavigator failed: " + e.error.name());
         }
+
+        // Show live map traffic on the route during navigation.
+        visualNavigator.setTrafficVisualizationMode(TrafficVisualizationMode.REALTIME);
 
         // By default, the MapView renders at 60 frames per second (fps).
         // When turn-by-turn navigation is enabled via the VisualNavigator,

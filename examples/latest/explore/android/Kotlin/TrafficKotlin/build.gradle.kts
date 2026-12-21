@@ -4,3 +4,7 @@ plugins {
     alias(libs.plugins.kotlin.android) apply false
     alias(libs.plugins.kotlin.compose) apply false
 }
+
+// Valid values: LOCAL_BUNDLE (default), COMPONENTS_FROM_ARTIFACTORY
+// Pass -PHERESDKBuildType=COMPONENTS_FROM_ARTIFACTORY to build with components fetched from Artifactory.
+extra["HERESDKBuildConfig"] = providers.gradleProperty("HERESDKBuildType").orNull ?: "LOCAL_BUNDLE"

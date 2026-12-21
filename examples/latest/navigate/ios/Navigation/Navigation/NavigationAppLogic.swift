@@ -129,16 +129,24 @@ class NavigationAppLogic: ObservableObject, MessageDelegate, LongPressDelegate {
         
         // Calculates a car route.
         routeCalculator?.calculateRoute(start: startingWaypoint!,
-                                        destination: destinationWaypoint!) { (routingError, routes) in
-            if let error = routingError {
-                self.showDialog(title: "Error while calculating a route:", message: "\(error)")
+                                        destination: destinationWaypoint!) { result in
+            for notice in result.notices {
+                print("Routing notice: \(notice.code), severity: \(notice.severity)")
+            }
+            if let error = result.error {
+                if let responseError = error.responseError {
+                    print("Routing response error: \(responseError.code), action: \(responseError.action), correlation ID: \(responseError.correlationId)")
+                }
+                self.showDialog(title: "Error while calculating a route:", message: "\(error.routingError)")
                 return
             }
-            
-            // When routingError is nil, routes is guaranteed to contain at least one route.
-            let route = routes!.first
-            self.showRouteOnMap(route: route!)
-            self.showRouteDetails(route: route!, isSimulated: isSimulated)
+            guard let route = result.routes.first else {
+                self.showDialog(title: "Error while calculating a route:", message: "No routes returned.")
+                return
+            }
+
+            self.showRouteOnMap(route: route)
+            self.showRouteDetails(route: route, isSimulated: isSimulated)
         }
     }
     

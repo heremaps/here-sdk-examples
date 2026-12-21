@@ -6,11 +6,13 @@ This example uses **HERE SDK Units** to support functionality such as permission
 
 ## Build instructions
 
+This app supports building from a locally added HERE SDK AAR, or optionally with modularization via artifactory.
+
 Add your HERE SDK credentials to the `MainActivity.java` file.
 
-### Option 1: Build with a local HERE SDK AAR (default)
+### Option 1: Build with a locally added (all-in-one) HERE SDK (`LOCAL_BUNDLE`, default)
 
-1. Copy the latest AAR file of the HERE SDK for Android to your app's `app/libs` folder.
+1. Copy the latest AAR file (as found in the download package) of the HERE SDK for Android to your app's `app/libs` folder.
 
 2. Open Android Studio and sync the project via **File** -> **Sync Project Files with Gradle Files**. Alternatively, execute:
 
@@ -18,11 +20,13 @@ Add your HERE SDK credentials to the `MainActivity.java` file.
    ./gradlew build
    ```
 
-### Option 2: Build with HERE SDK components fetched from Artifactory
+### Option 2: Build with HERE SDK components fetched from Artifactory (`COMPONENTS_FROM_ARTIFACTORY`)
 
 Instead of the full bundle, you can let Gradle fetch only the HERE SDK components this app requires directly from HERE's Artifactory repository. This results in a smaller dependency footprint.
 
-1. Provide your Artifactory credentials. It is recommended to store them in your global `~/.gradle/gradle.properties` file:
+Gradle downloads only the HERE SDK components required by the app from [HERE Artifactory](https://repo.platform.here.com/artifactory/here-sdk-android). You do not need to copy the all-in-one AAR to `app/libs`.
+
+1. Add your Artifactory credentials to the global `~/.gradle/gradle.properties` file or, for this project only, to `gradle.properties` in the project root (next to `settings.gradle`):
 
    ```
    HERESDKArtifactoryUsername=your_username
@@ -39,13 +43,13 @@ Instead of the full bundle, you can let Gradle fetch only the HERE SDK component
    }
    ```
 
-2. Set the build type (by default, this app uses `LOCAL_BUNDLE` which means you need to insert the HERE SDK AAR into the app's libs folder). You can change this directly in the project's `build.gradle` file, pass it as a flag:
+2. To build once in modular mode, pass the build type as a flag:
 
    ```
    ./gradlew build -PHERESDKBuildType=COMPONENTS_FROM_ARTIFACTORY
    ```
 
-   Or add it permanently to `~/.gradle/gradle.properties` (recommended — no flag needed on every build):
+   Or set it in the global `~/.gradle/gradle.properties` to apply it across projects, or in the project root's `gradle.properties` to apply it only to this project:
 
    ```
    HERESDKBuildType=COMPONENTS_FROM_ARTIFACTORY
@@ -58,3 +62,23 @@ Instead of the full bundle, you can let Gradle fetch only the HERE SDK component
    ```
 
 Gradle will now resolve and download only the HERE SDK components needed by this app (`here-sdk-map-advanced`, `here-sdk-routing-online`, `here-sdk-traffic`) from `https://repo.platform.here.com/artifactory/here-sdk-android` automatically. No AAR file needs to be placed in `app/libs`.
+
+#### Check or pin the HERE SDK version
+
+The root [`build.gradle`](build.gradle) reads `HERESDKBuildType` (default: `LOCAL_BUNDLE`), while [`app/build.gradle`](app/build.gradle) reads `HERESDKVersion` (default: `4.+`).
+
+With `4.+`, Gradle can pick up newer 4.x releases. To see the exact versions selected for the debug build, run this from the project directory:
+
+```sh
+./gradlew :app:dependencyInsight -PHERESDKBuildType=COMPONENTS_FROM_ARTIFACTORY --configuration debugCompileClasspath --dependency com.here.here-sdk.java.components
+```
+
+How to pin a specific version:
+
+```sh
+./gradlew build -PHERESDKBuildType=COMPONENTS_FROM_ARTIFACTORY -PHERESDKVersion=4.28.2.0
+```
+
+If compilation fails after version pinning, update the code or pin another version. Note that the app on GitHub is always compatible with the latest HERE SDK release.
+
+To keep the pin for Android Studio syncs, add `HERESDKVersion=4.28.2.0` to the project's `gradle.properties`.

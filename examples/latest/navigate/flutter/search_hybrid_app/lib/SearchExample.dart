@@ -69,11 +69,6 @@ class SearchExample {
   }
 
   Future<void> searchButtonClicked() async {
-    if (!isDeviceConnected) {
-      _showOfflineSearchOutOfScopeMessage();
-      return;
-    }
-
     // Search for "Pizza" and show the results on the map.
     _searchExample();
 
@@ -82,20 +77,8 @@ class SearchExample {
   }
 
   Future<void> geocodeAnAddressButtonClicked() async {
-    if (!isDeviceConnected) {
-      _showOfflineSearchOutOfScopeMessage();
-      return;
-    }
-
     // Search for the location that belongs to an address and show it on the map.
     _geocodeAnAddress();
-  }
-
-  void _showOfflineSearchOutOfScopeMessage() {
-    _showDialog(
-      'Offline Mode',
-      'Map storage in this app relies solely on caching, so offline maps are not yet loaded. While offline map support could be implemented, offline search is outside the scope of this app. For implementation details, see the OfflineMaps example app.',
-    );
   }
 
   void onSwitchOnlineButtonClicked() {
@@ -178,11 +161,10 @@ class SearchExample {
   // Note that this can be called by the online or offline search engine.
   void _handleReverseGeocodingResults(SearchError? searchError, List<Place>? list) {
     if (searchError != null) {
-      _showDialog("Reverse geocoding", "Error: " + searchError.toString());
+      _showDialog("Reverse geocoding", _searchErrorMessage(searchError));
       return;
     }
 
-    // If error is null, list is guaranteed to be not empty.
     _showDialog("Reverse geocoded address:", list!.first.address.addressText);
   }
 
@@ -260,18 +242,10 @@ class SearchExample {
   // Note that this can be called by the online or offline search engine.
   void _handleSearchResults(SearchError? searchError, List<Place>? list, String queryString) {
     if (searchError != null) {
-      // Note: When using the OfflineSearchEngine, the HERE SDK searches only on cached map data and
-      // search results may not be available for all zoom levels.
-      // Please also note that it may take time until the required map data is loaded.
-      // Subsequently, the cache is filled when a user pans and zooms the map.
-      //
-      // For best results, it is recommended to permanently install offline region data and use the
-      // OfflineSearchEngine for areas where region data has been installed.
-      _showDialog("Search", "Error: " + searchError.toString());
+      _showDialog("Search", _searchErrorMessage(searchError));
       return;
     }
 
-    // If error is null, list is guaranteed to be not empty.
     int listLength = list!.length;
     _showDialog("Search for $queryString", "Results: $listLength. Tap marker to see details.");
 
@@ -366,11 +340,10 @@ class SearchExample {
 
   void _handleSuggestionResults(SearchError? searchError, List<Suggestion>? list) {
     if (searchError != null) {
-      print("Autosuggest Error: " + searchError.toString());
+      print("Autosuggest: ${_searchErrorMessage(searchError)}");
       return;
     }
 
-    // If error is null, list is guaranteed to be not empty.
     int listLength = list!.length;
     print("Autosuggest results: $listLength.");
 
@@ -411,13 +384,12 @@ class SearchExample {
   // Note that this can be called by the online or offline search engine.
   void _handleGeocodingResults(SearchError? searchError, List<Place>? list, String queryString) {
     if (searchError != null) {
-      _showDialog("Geocoding", "Error: " + searchError.toString());
+      _showDialog("Geocoding", _searchErrorMessage(searchError));
       return;
     }
 
     String locationDetails = "";
 
-    // If error is null, list is guaranteed to be not empty.
     for (Place geocodingResult in list!) {
       // Note: getGeoCoordinates() may return null only for Suggestions.
       GeoCoordinates geoCoordinates = geocodingResult.geoCoordinates!;
@@ -435,6 +407,18 @@ class SearchExample {
 
     int itemsCount = list.length;
     _showDialog("Geocoding result for $queryString. Results: $itemsCount", locationDetails);
+  }
+
+  String _searchErrorMessage(SearchError searchError) {
+    if (searchError == SearchError.noResultsFound) {
+      return "No results found.";
+    }
+    if (searchError == SearchError.mapNotReady) {
+      return "Error: $searchError\n\nOffline map data is incomplete or not ready. "
+          "For offline use, this app relies on cached map data. For production use, it is recommended to download regions. "
+          "See the OfflineMaps example app for managing offline maps.";
+    }
+    return "Error: $searchError";
   }
 
   Future<MapMarker> _addPoiMapMarker(GeoCoordinates geoCoordinates) async {

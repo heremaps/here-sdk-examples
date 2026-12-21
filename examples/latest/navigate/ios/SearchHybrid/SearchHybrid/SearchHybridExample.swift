@@ -74,11 +74,6 @@ class SearchHybridExample: TapDelegate,
     }
 
     func onSearchButtonClicked() {
-        if !isDeviceConnected {
-            showOfflineSearchOutOfScopeMessage()
-            return
-        }
-
         // Search for "Pizza" and show the results on the map.
         searchExample()
 
@@ -87,20 +82,8 @@ class SearchHybridExample: TapDelegate,
     }
 
     func onGeoCodeButtonClicked() {
-        if !isDeviceConnected {
-            showOfflineSearchOutOfScopeMessage()
-            return
-        }
-
         // Search for the location that belongs to an address and show it on the map.
         geocodeAnAddress()
-    }
-
-    private func showOfflineSearchOutOfScopeMessage() {
-        showDialog(
-            title: "Offline Mode",
-            message: "Map storage in this app relies solely on caching, so offline maps are not yet loaded. While offline map support could be implemented, offline search is outside the scope of this app. For implementation details, see the OfflineMaps example app."
-        )
     }
 
     func onToggleOnlineButton() {
@@ -140,14 +123,7 @@ class SearchHybridExample: TapDelegate,
     // Completion handler to receive search results.
     func onSearchCompleted(error: SearchError?, items: [Place]?) {
         if let searchError = error {
-            // Note: When using the OfflineSearchEngine, the HERE SDK searches only on cached map data and
-            // search results may not be available for all zoom levels.
-            // Please also note that it may take time until the required map data is loaded.
-            // Subsequently, the cache is filled when a user pans and zooms the map.
-            //
-            // For best results, it is recommended to permanently install offline region data and use the
-            // OfflineSearchEngine for areas where region data has been installed.
-            showDialog(title: "Search", message: "Error: \(searchError)")
+            showDialog(title: "Search", message: searchErrorMessage(searchError))
             return
         }
 
@@ -216,7 +192,7 @@ class SearchHybridExample: TapDelegate,
     // Completion handler to receive auto suggestion results.
     func onSearchCompleted(error: SearchError?, items: [Suggestion]?) {
         if let searchError = error {
-            print("Autosuggest Error: \(searchError)")
+            print("Autosuggest: \(searchErrorMessage(searchError))")
             return
         }
 
@@ -263,7 +239,7 @@ class SearchHybridExample: TapDelegate,
     // Completion handler to receive geocoding results.
     func onGeocodingCompleted(error: SearchError?, items: [Place]?) {
         if let searchError = error {
-            showDialog(title: "Geocoding", message: "Error: \(searchError)")
+            showDialog(title: "Geocoding", message: searchErrorMessage(searchError))
             return
         }
 
@@ -355,11 +331,10 @@ class SearchHybridExample: TapDelegate,
     // Completion handler to receive reverse geocoding results.
     func onReverseGeocodingCompleted(error: SearchError?, items: [Place]?) {
         if let searchError = error {
-            showDialog(title: "ReverseGeocodingError", message: "Error: \(searchError)")
+            showDialog(title: "Reverse geocoding", message: searchErrorMessage(searchError))
             return
         }
 
-        // If error is nil, it is guaranteed that the place list will not be empty.
         let addressText = items!.first!.address.addressText
         showDialog(title: "Reverse geocoded address:", message: addressText)
     }
@@ -414,6 +389,19 @@ class SearchHybridExample: TapDelegate,
         }
 
         mapMarkers.removeAll()
+    }
+
+    private func searchErrorMessage(_ searchError: SearchError) -> String {
+        switch searchError {
+        case .noResultsFound:
+            return "No results found."
+        case .mapNotReady:
+            return "Error: \(searchError)\n\nOffline map data is incomplete or not ready. " +
+                "For offline use, this app relies on cached map data. For production use, it is recommended to download regions. " +
+                "See the OfflineMaps example app for managing offline maps."
+        default:
+            return "Error: \(searchError)"
+        }
     }
 
     private func showDialog(title: String, message: String) {

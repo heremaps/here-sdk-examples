@@ -39,7 +39,9 @@ import com.here.sdk.mapview.MapMeasureDependentRenderSize;
 import com.here.sdk.mapview.MapPolyline;
 import com.here.sdk.mapview.MapView;
 import com.here.sdk.mapview.RenderSize;
+import com.here.sdk.routing.Notice;
 import com.here.sdk.routing.Route;
+import com.here.sdk.routing.RoutingResponseError;
 import com.here.sdk.routing.Waypoint;
 
 import java.util.ArrayList;
@@ -127,14 +129,28 @@ public class App {
         }
 
         // Calculates a car route.
-        routeCalculator.calculateRoute(startWaypoint, destinationWaypoint, (routingError, routes) -> {
-            if (routingError == null) {
-                Route route = routes.get(0);
-                showRouteOnMap(route);
-                showRouteDetails(route, isSimulated);
-            } else {
-                showDialog("Error while calculating a route:", routingError.toString());
+        routeCalculator.calculateRoute(startWaypoint, destinationWaypoint, result -> {
+            for (Notice notice : result.notices) {
+                Log.d(LOG_TAG, "Routing notice: " + notice.code + ", severity: " + notice.severity);
             }
+            if (result.error != null) {
+                RoutingResponseError responseError = result.error.responseError;
+                if (responseError != null) {
+                    Log.e(LOG_TAG, "Routing response error: " + responseError.code
+                            + ", action: " + responseError.action
+                            + ", correlation ID: " + responseError.correlationId);
+                }
+                showDialog("Error while calculating a route:", result.error.routingError.toString());
+                return;
+            }
+            if (result.routes.isEmpty()) {
+                showDialog("Error while calculating a route:", "No routes returned.");
+                return;
+            }
+
+            Route route = result.routes.get(0);
+            showRouteOnMap(route);
+            showRouteDetails(route, isSimulated);
         });
     }
 

@@ -2,7 +2,7 @@ The SearchHybrid example app shows how to search for places including autosugges
 
 ![Map with search result markers for a category search](images/search_hybrid.png)
 
-Map storage in this app relies only on cache, and offline maps are not loaded. Offline maps could also be implemented here, but offline search is out of scope for this app. To learn how to implement it, see the OfflineMapsKotlin example app and [OfflineMapsExample.kt](../OfflineMapsKotlin/app/src/main/java/com/here/offlinemapskotlin/OfflineMapsExample.kt).
+Offline search in this app uses cached map data, which might be incomplete. For more reliable offline search, we recommend installing regions. Downloading regions is outside the scope of this app; to learn how, see the "OfflineMapsKotlin" example app.
 
 **Note**: This is the same app as the "**SearchHybrid**" app, but implemented in Kotlin instead of Java.
 

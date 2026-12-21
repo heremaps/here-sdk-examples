@@ -286,9 +286,12 @@ public class NavigationHandler {
         lastTrafficUpdateInMilliseconds = now;
 
         List<SectionProgress> sectionProgressList = routeProgress.sectionProgress;
-        SectionProgress lastSectionProgress = sectionProgressList.get(sectionProgressList.size() - 1);
-        int traveledDistanceOnLastSectionInMeters = currentRoute.getLengthInMeters() - lastSectionProgress.remainingDistanceInMeters;
         int lastTraveledSectionIndex = routeProgress.routeMatchedLocation.sectionIndex;
+        Section lastSection = currentRoute.getSections().get(lastTraveledSectionIndex);
+        // SectionProgress is non-empty and accumulates progress from the current section onward.
+        // Its first item gives the remaining distance to the current section's end, and its last item gives the remaining distance to the destination.
+        // Subtract the first remaining distance from the section length to get the offset required by calculateTrafficOnRoute().
+        int traveledDistanceOnLastSectionInMeters = lastSection.getLengthInMeters() - sectionProgressList.get(0).remainingDistanceInMeters;
 
         routingEngine.calculateTrafficOnRoute(currentRoute, lastTraveledSectionIndex, traveledDistanceOnLastSectionInMeters, new CalculateTrafficOnRouteCallback() {
             @Override

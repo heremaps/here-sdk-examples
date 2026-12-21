@@ -156,13 +156,17 @@ class NavigationHandler : NavigableLocationDelegate,
         lastTrafficUpdateInMilliseconds = now
 
         let sectionProgressList = routeProgress.sectionProgress
-        guard let lastSectionProgress = sectionProgressList.last else {
+        guard let lastSectionProgress = sectionProgressList.first else {
             // Should never happen if the list is valid.
             return
         }
-        let traveledDistanceOnLastSectionInMeters =
-        currentRoute.lengthInMeters - lastSectionProgress.remainingDistanceInMeters
         let lastTraveledSectionIndex = routeProgress.routeMatchedLocation.sectionIndex
+        let lastSection = currentRoute.sections[Int(lastTraveledSectionIndex)]
+        // SectionProgress is non-empty and accumulates progress from the current section onward.
+        // Its first item gives the remaining distance to the current section's end, and its last item gives the remaining distance to the destination.
+        // Subtract the first remaining distance from the section length to get the offset required by calculateTrafficOnRoute().
+        let traveledDistanceOnLastSectionInMeters =
+            lastSection.lengthInMeters - lastSectionProgress.remainingDistanceInMeters
 
         routeCalculator.calculateTrafficOnRoute(
             currentRoute: currentRoute,

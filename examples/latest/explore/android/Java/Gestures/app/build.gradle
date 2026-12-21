@@ -31,10 +31,9 @@ dependencies {
     // For this example app, we use the latest release via "4.+" to always resolve the newest version from artifactory.
     // Alternatively, hardcode the version, e.g. def HERESDKVersion = "4.27.1.0", this is recommended for
     // production apps to keep your dependencies stable.
-    // If you are using CI, the version could be passed explicitly via -PHERESDKVersion.
     def HERESDKVersion = project.hasProperty('HERESDKVersion') ? project.getProperty('HERESDKVersion') : "4.+"
 
-    // Optional artifact suffix for internal releases to support different build flavors.
+    // Optional artifact suffix to support different build flavors.
     // Should be empty, by default.
     def HERESDKSuffix = project.hasProperty('hereSDKSuffix') ? "-${hereSDKSuffix}" : ""
 
